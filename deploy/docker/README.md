@@ -147,6 +147,10 @@ cambio de `deploy/docker/` o de una colección.
 
 ## API con Newman
 
+La consola ofrece el perfil público del servidor AS2. `AS2_PUBLIC_URL` permite indicar la URL que
+se entrega a los socios y `AS2_PUBLIC_TLS_URL` la dirección HTTPS que consulta el adaptador para
+mostrar el certificado público. En Compose se consulta el proxy interno por defecto.
+
 Con la plataforma levantada (`COMPOSE_PROFILES=demo ./start.sh`), desde la raíz del repositorio y
 con la contraseña del administrador de `.env`:
 

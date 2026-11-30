@@ -1,4 +1,34 @@
 {
+  "diagnostics": {
+    "tab": "Test",
+    "profile": "Server profile",
+    "ping": "Test connection",
+    "inspect": "View TLS certificate",
+    "reachable": "Reachable (HTTP {{code}}, {{ms}} ms)",
+    "testSend": "Send test 997",
+    "testResult": "Test send result",
+    "confirmProduction": "Send a test 997 to this production partner",
+    "subject": "Subject",
+    "issuer": "Issuer",
+    "validFrom": "Valid from",
+    "expiry": "Valid to",
+    "fingerprint": "SHA-256 fingerprint",
+    "noTls": "The HTTP endpoint does not present a TLS certificate.",
+    "trust": "Upload as SSL",
+    "confirmTrust": "Verify the fingerprint with the partner before trusting this certificate",
+    "uploaded": "SSL certificate registered",
+    "as2Certificate": "Public AS2 certificate",
+    "publicTls": "Public TLS certificate",
+    "download": "Download certificate",
+    "problems": {
+      "TLS": "TLS certificate error. Review the certificate presented by the partner.",
+      "DNS": "Could not resolve the partner host.",
+      "TIMEOUT": "Connection timed out.",
+      "CONNECTION": "Could not connect to the partner.",
+      "INTERRUPTED": "Test interrupted.",
+      "IO": "Communication error with the partner."
+    }
+  },
   "app": {
     "name": "AS2/EDI Platform",
     "subtitle": "B2B electronic document exchange over AS2",

@@ -6,6 +6,9 @@ Qué cambia en cada versión y para qué sirve. Escrito para quien administra o 
 
 ## Sin publicar
 
+- Diagnóstico AS2 por socio desde la consola. Permite comprobar el alcance HTTP, inspeccionar el
+  certificado TLS, enviar un 997 de prueba y descargar los certificados públicos de la plataforma.
+
 ## 0.8.0 — 2026-11-21
 
 ### Novedades
