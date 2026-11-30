@@ -22,7 +22,7 @@ export default function DocumentMdnPanel({ id }: Readonly<{ id: string }>) {
 
     const yesNo = (value: boolean | null) => value === null ? t("unknown") : t(value ? "yes" : "no");
     const title = mdn.direction === "INBOUND" ? t("emitted") : t("received");
-    const processed = /;\s*processed(?:$|\/warning:)/i.test(mdn.disposition);
+    const processed = /(?:^|;\s*)processed(?:$|\/warning:)/i.test(mdn.disposition);
     return <Space direction="vertical" style={{ width: "100%" }}>
         <Descriptions title={title} bordered column={1} size="small" items={[
             { key: "disposition", label: t("disposition"), children: <Tag color={processed ? "green" : "red"}>{mdn.disposition}</Tag> },
