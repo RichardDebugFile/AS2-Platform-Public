@@ -23,6 +23,9 @@ public interface DocumentRepository extends JpaRepository<Document, UUID>, JpaSp
     @Query("select d from Document d where d.id = :id")
     Optional<Document> lockById(@Param("id") UUID id);
 
+    @Query("select d.id from Document d where d.status = :status and d.mdnWaitSince <= :before")
+    List<UUID> mdnDue(@Param("status") DocumentStatus status, @Param("before") Instant before);
+
     List<Document> findByPartnerCopyStatusAndCreatedAtAfterOrderByCreatedAtAsc(PartnerCopyStatus status,
             Instant since);
 

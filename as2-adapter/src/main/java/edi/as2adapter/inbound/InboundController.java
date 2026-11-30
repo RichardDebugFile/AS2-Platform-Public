@@ -20,10 +20,12 @@ public class InboundController {
 
     private final InboundService inbound;
     private final InboundFollowUp followUp;
+    private final AsyncMdnController mdn;
 
-    public InboundController(InboundService inbound, InboundFollowUp followUp) {
+    public InboundController(InboundService inbound, InboundFollowUp followUp, AsyncMdnController mdn) {
         this.inbound = inbound;
         this.followUp = followUp;
+        this.mdn = mdn;
     }
 
     @GetMapping("/as2/receive")
@@ -34,6 +36,12 @@ public class InboundController {
     @PostMapping("/as2/receive")
     public void receive(HttpServletRequest request, HttpServletResponse response, @RequestBody byte[] body)
             throws IOException {
+        String type = request.getContentType();
+        if ("multipart/report".equals(Mime.mediaType(type))) {
+            mdn.receive(requiredHeader(request, "AS2-From"), requiredHeader(request, "AS2-To"), type, body);
+            response.setStatus(HttpServletResponse.SC_NO_CONTENT);
+            return;
+        }
         handle(request, response, body, false);
     }
 

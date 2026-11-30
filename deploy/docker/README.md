@@ -147,6 +147,10 @@ cambio de `deploy/docker/` o de una colección.
 
 ## API con Newman
 
+El envío con MDN asíncrono usa el callback público `/internal/as2/mdn-callback`. El adaptador comprueba
+la firma con el certificado del socio antes de registrar el resultado. Si la dirección pública del
+callback difiere de `AS2_PUBLIC_URL`, configúrela con `AS2_MDN_CALLBACK_URL`.
+
 La consola ofrece el perfil público del servidor AS2. `AS2_PUBLIC_URL` permite indicar la URL que
 se entrega a los socios y `AS2_PUBLIC_TLS_URL` la dirección HTTPS que consulta el adaptador para
 mostrar el certificado público. En Compose se consulta el proxy interno por defecto.

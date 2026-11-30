@@ -15,9 +15,11 @@ import edi.as2adapter.partner.PartnerCertificates;
 import edi.as2adapter.partner.PartnerDirectory;
 import edi.as2adapter.partner.PartnerDirectory.Agreement;
 import java.net.URI;
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -97,7 +99,7 @@ public class InboundService {
         }
         Runnable ack = stored.duplicate() || testMode ? null
                 : followUp.acknowledgment(agreement, request.messageId(), document.typeCode(), message.payload());
-        return reply(agreement, request, plan, PROCESSED, mic, ack);
+        return reply(agreement, request, plan, PROCESSED, mic, ack, testMode ? null : document.id());
     }
 
     private boolean authenticate(Agreement agreement, InboundMessage message, String messageId) {
@@ -114,16 +116,27 @@ public class InboundService {
 
     private Result failure(Agreement agreement, Request request, ReceiptPlan plan, String reason, String event) {
         audit.publish(new AuditEvent(event, "FAILURE", agreement.partner().as2Name(), request.messageId(), reason));
-        return reply(agreement, request, plan, ERROR + reason, null, null);
+        return reply(agreement, request, plan, ERROR + reason, null, null, null);
     }
 
-    private Result reply(Agreement agreement, Request request, ReceiptPlan plan, String disposition, String mic, Runnable ack) {
+    private Result reply(Agreement agreement, Request request, ReceiptPlan plan, String disposition, String mic,
+                         Runnable ack, UUID documentId) {
         if (!plan.requested()) return new Result(null, null, ack);
         var body = MdnWriter.write(new MdnWriter.Report(identity.as2Id(), request.messageId(), disposition, mic,
                 plan.algorithm()), plan.signed() ? identity.get() : null);
-        if (plan.asyncUrl() == null) return new Result(body, null, ack);
-        Runnable asyncPost = () -> followUp.postMdn(plan.asyncUrl(), agreement, identity.as2Id(), request.from(),
-                request.messageId(), body);
+        String raw = "Content-Type: " + body.contentType() + "\r\n\r\n"
+                + new String(body.content(), StandardCharsets.ISO_8859_1);
+        var receipt = new As2Documents.Receipt(disposition, mic, null, null, raw);
+        if (plan.asyncUrl() == null) {
+            followUp.recordMdn(documentId, agreement, request.messageId(), receipt, "SYNC", null);
+            return new Result(body, null, ack);
+        }
+        followUp.recordMdn(documentId, agreement, request.messageId(), receipt, "ASYNC", null);
+        Runnable asyncPost = () -> {
+            boolean delivered = followUp.postMdn(plan.asyncUrl(), agreement, identity.as2Id(), request.from(),
+                    request.messageId(), body);
+            followUp.recordMdn(documentId, agreement, request.messageId(), receipt, "ASYNC", delivered);
+        };
         return new Result(null, asyncPost, ack);
     }
 

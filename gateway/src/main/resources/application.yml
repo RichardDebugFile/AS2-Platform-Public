@@ -38,14 +38,12 @@ spring:
               uri: ${AS2_ADAPTER_URL:http://localhost:8085}
               predicates:
                 - Path=/api/as2/**,/api/mdn/**,/as2/receive
-            # MDN asincrono que envian los socios: se entrega a documents-service.
+            # El adaptador verifica la firma del socio antes de registrar el MDN.
             - id: mdn-callback
-              uri: ${DOCUMENTS_SERVICE_URL:http://localhost:8084}
+              uri: ${AS2_ADAPTER_URL:http://localhost:8085}
               predicates:
                 - Method=POST
                 - Path=/internal/as2/mdn-callback
-              filters:
-                - SetPath=/internal/as2/mdn
           globalcors:
             add-to-simple-url-handler-mapping: true
             cors-configurations:

@@ -38,6 +38,7 @@ interface FilterForm {
     direction?: Direction;
     type?: string;
     status?: DocumentStatus;
+    mdn?: DocumentFilter["mdn"];
     messageId?: string;
     isa?: string;
     range?: [Dayjs | null, Dayjs | null] | null;
@@ -200,6 +201,12 @@ export default function RepositoryPanel({ canEdit, canDelete, onOpenInViewer, pe
                         style={{ width: 170 }}
                         options={DOCUMENT_STATUSES.map((s) => ({ value: s, label: t(`repository.status.${s}`) }))}
                     />
+                </Form.Item>
+                <Form.Item name="mdn">
+                    <Select allowClear placeholder={t("mdn.filter")} style={{ width: 160 }}
+                        options={["MISSING", "ERROR", "PRESENT"].map((value) => ({
+                            value, label: t(`mdn.filters.${value}`),
+                        }))} />
                 </Form.Item>
                 <Form.Item name="messageId">
                     <Input allowClear placeholder={t("repository.filters.messageId")} style={{ width: 200 }} />

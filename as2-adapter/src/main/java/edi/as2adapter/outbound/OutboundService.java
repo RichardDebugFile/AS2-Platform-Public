@@ -19,9 +19,11 @@ import java.security.cert.X509Certificate;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -29,6 +31,8 @@ public class OutboundService {
 
     public static final String X12 = "application/edi-x12";
     private static final String FAILED = "SEND_FAILED";
+    private static final String MDN_FAILED = "MDN_FAILED";
+    private static final String MDN_PENDING = "MDN_PENDING";
     private final PartnerDirectory partners;
     private final PartnerCertificates certificates;
     private final PartnerTls tls;
@@ -36,6 +40,11 @@ public class OutboundService {
     private final As2Documents documents;
     private final AuditClient audit;
     private final MessageBuilder builder = new MessageBuilder(Clock.systemUTC());
+    @Value("${AS2_PUBLIC_URL:https://localhost/as2/receive}")
+    private String publicUrl = "https://localhost/as2/receive";
+
+    @Value("${AS2_MDN_CALLBACK_URL:}")
+    private String receiptCallback = "";
 
     public OutboundService(PartnerDirectory partners, PartnerCertificates certificates, PartnerTls tls,
                            LocalIdentity identity, As2Documents documents, AuditClient audit) {
@@ -61,7 +70,8 @@ public class OutboundService {
             throw new IllegalArgumentException("La compresión AS2 del socio requiere una configuración sin compresión");
         }
         boolean requestMdn = partner.requestMdn();
-        boolean signedMdn = requestMdn && requiresSignedSynchronousMdn(agreement);
+        boolean asynchronous = requestMdn && asynchronousMdn(agreement);
+        boolean signedMdn = requestMdn && (asynchronous || requestsSignedMdn(agreement));
         String signing = outgoing == null ? partner.signingAlgorithm()
                 : first(outgoing.signingAlgorithm(), partner.signingAlgorithm());
         String encryption = outgoing == null ? partner.encryptionAlgorithm()
@@ -81,6 +91,7 @@ public class OutboundService {
         var request = new MessageBuilder.Request(identity.as2Id(), to, identity.receiptAddress(),
                 content, X12, fileName, identity.get(), recipients.getFirst());
         OutboundMessage message = builder.build(request, options);
+        if (asynchronous) message = withCallback(message);
         var stored = documents.ingest(partner.as2Name(), "OUTBOUND", content, Map.of(
                 "Message-ID", message.messageId(), "AS2-From", identity.as2Id(), "AS2-To", to,
                 "X-MIC", message.mic(), "X-MIC-Algorithm", message.micAlgorithm(),
@@ -91,22 +102,35 @@ public class OutboundService {
                     message.mic(), false, null, "El documento no superó la validación X12 del repositorio");
         }
         SendResult result;
+        if (asynchronous) documents.complete(stored.document().id(), new As2Documents.Result(MDN_PENDING, null, null));
         try {
             result = transmit(partner, target, message, options, signers, instant);
         } catch (As2Exception e) {
             return complete(partner.as2Name(), stored.document().id(), message, null, e.getMessage());
         }
+        if (asynchronous && result.mdn() == null) {
+            return new Outcome(stored.document().id(), message.messageId(), MDN_PENDING, message.mic(), false, null, null);
+        }
         return complete(partner.as2Name(), stored.document().id(), message, result, result.rejection());
     }
 
-    private static boolean requiresSignedSynchronousMdn(Agreement agreement) {
+    private static boolean asynchronousMdn(Agreement agreement) {
         var mdn = agreement.mdn();
-        var partner = agreement.partner();
-        String deliveryMode = mdn == null ? partner.mdnMode() : mdn.deliveryMode();
-        if ("ASYNC".equals(deliveryMode)) {
-            throw new IllegalArgumentException("El envío requiere un MDN síncrono en la configuración del socio");
-        }
-        return mdn == null ? partner.requestSignedMdn() : "SIGNED".equals(mdn.receiptType());
+        return "ASYNC".equals(mdn == null ? agreement.partner().mdnMode() : mdn.deliveryMode());
+    }
+
+    private static boolean requestsSignedMdn(Agreement agreement) {
+        var mdn = agreement.mdn();
+        return mdn == null ? agreement.partner().requestSignedMdn() : "SIGNED".equals(mdn.receiptType());
+    }
+
+    private OutboundMessage withCallback(OutboundMessage message) {
+        URI callback = receiptCallback.isBlank() ? endpoint(publicUrl).resolve("/internal/as2/mdn-callback")
+                : endpoint(receiptCallback);
+        var headers = new HashMap<>(message.httpHeaders());
+        headers.put("Receipt-Delivery-Option", callback.toASCIIString());
+        return new OutboundMessage(message.messageId(), Map.copyOf(headers), message.body(), message.mic(),
+                message.micAlgorithm());
     }
 
     private SendResult transmit(Partner partner, URI target, OutboundMessage message, MessageBuilder.Options options,
@@ -122,7 +146,8 @@ public class OutboundService {
     private Outcome complete(String partner, UUID documentId, OutboundMessage message, SendResult result, String error) {
         var mdn = result == null ? null : result.mdn();
         String status = mdn == null ? "DELIVERED" : "MDN_RECEIVED";
-        if (error != null) status = FAILED;
+        boolean badMic = result != null && result.micRejected();
+        if (error != null) status = badMic ? MDN_FAILED : FAILED;
         As2Documents.Receipt receipt = null;
         if (mdn != null && mdn.disposition() != null) {
             Boolean signatureValid = mdn.signed() ? mdn.signatureValid() : null;
@@ -130,6 +155,7 @@ public class OutboundService {
                     signatureValid, result.rawMdn());
         }
         documents.complete(documentId, new As2Documents.Result(status, error, receipt));
+        if (badMic) audit.publish(new AuditEvent("MDN_MIC_MISMATCH", "FAILURE", partner, message.messageId(), error));
         audit.publish(new AuditEvent(error == null ? "DOCUMENT_SENT" : "DOCUMENT_SEND_FAILED",
                 error == null ? "SUCCESS" : "FAILURE", partner, message.messageId(),
                 error == null ? "Envío AS2 confirmado" : error));

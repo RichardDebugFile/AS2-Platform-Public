@@ -33,10 +33,23 @@ public class InternalAs2Controller {
 
     public record OutboundResult(DocumentStatus status, String detail, DocumentWriter.Receipt receipt) {}
 
+    public record EmittedMdn(DocumentWriter.Receipt receipt, String mode, Boolean succeeded) {}
+
     @PutMapping("/internal/as2/documents/{id}/result")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void complete(@PathVariable UUID id, @RequestBody OutboundResult result) {
         writer.completeOutbound(id, result.status(), result.detail(), result.receipt());
+    }
+
+    @PutMapping("/internal/as2/documents/{id}/async-mdn")
+    public boolean completeAsynchronous(@PathVariable UUID id, @RequestBody OutboundResult result) {
+        return writer.completeAsynchronous(id, result.status(), result.detail(), result.receipt());
+    }
+
+    @PutMapping("/internal/as2/documents/{id}/emitted-mdn")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void recordEmitted(@PathVariable UUID id, @RequestBody EmittedMdn result) {
+        writer.recordEmitted(id, result.receipt(), result.mode(), result.succeeded());
     }
 
     @PostMapping(value = "/internal/as2/ack997", consumes = MediaType.TEXT_PLAIN_VALUE,

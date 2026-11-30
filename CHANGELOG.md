@@ -6,6 +6,9 @@ Qué cambia en cada versión y para qué sirve. Escrito para quien administra o 
 
 ## Sin publicar
 
+- Gestión de MDN emitidos y recibidos desde el detalle del documento, con descarga del acuse,
+  validación del MIC, registro de la recepción asíncrona y avisos por acuses pendientes.
+
 - Diagnóstico AS2 por socio desde la consola. Permite comprobar el alcance HTTP, inspeccionar el
   certificado TLS, enviar un 997 de prueba y descargar los certificados públicos de la plataforma.
 
