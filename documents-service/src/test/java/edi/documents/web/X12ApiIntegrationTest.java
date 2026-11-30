@@ -61,6 +61,21 @@ class X12ApiIntegrationTest {
     }
 
     @Test
+    void generaUn997DeConectividadValidoEnModoPrueba() throws Exception {
+        String payload = mvc.perform(post("/internal/as2/test997").param("sender", "ID-EMPRESA").param("receiver", "ID-SOCIO"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        X12Document ack = X12Parser.parse(payload);
+        assertThat(ack.complete()).isTrue();
+        assertThat(ack.typeCode()).isEqualTo("997");
+        assertThat(ack.usageIndicator()).isEqualTo("T");
+        assertThat(ack.sender().id()).isEqualTo("ID-EMPRESA");
+        assertThat(ack.receiver().id()).isEqualTo("ID-SOCIO");
+        assertThat(ack.interchangeControl()).hasSize(9);
+        mvc.perform(post("/api/documents/x12/validate").contentType(MediaType.TEXT_PLAIN).content(payload))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("VALIDATED"));
+    }
+
+    @Test
     void textoSinIsa_esUnknown() throws Exception {
         mvc.perform(post("/api/documents/x12/parse").contentType(MediaType.TEXT_PLAIN).content("hola"))
                 .andExpect(status().isOk())

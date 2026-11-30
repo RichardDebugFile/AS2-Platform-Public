@@ -58,7 +58,7 @@ class PartnerDiagnostics {
             return new Ping(true, code, elapsed(start), null);
         } catch (IOException e) {
             return new Ping(false, null, elapsed(start), connectionProblem(e));
-        } catch (InterruptedException e) {
+        } catch (InterruptedException _) {
             Thread.currentThread().interrupt();
             return new Ping(false, null, elapsed(start), "INTERRUPTED");
         }

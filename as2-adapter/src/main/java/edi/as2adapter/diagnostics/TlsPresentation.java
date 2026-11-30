@@ -28,19 +28,30 @@ final class TlsPresentation {
         if (!"https".equalsIgnoreCase(target.getScheme())) return List.of();
         int port = target.getPort() == -1 ? 443 : target.getPort();
         PresentedChain chain = new PresentedChain();
-        try (Socket tcp = new Socket()) {
+        try {
             SSLContext context = SSLContext.getInstance("TLS");
             context.init(null, new TrustManager[] {chain}, null);
-            tcp.connect(new InetSocketAddress(target.getHost(), port), timeoutMillis);
-            try (SSLSocket tls = (SSLSocket) context.getSocketFactory().createSocket(tcp, target.getHost(), port, false)) {
-                tls.setSoTimeout(timeoutMillis);
-                tls.startHandshake();
-            } catch (SSLException e) {
-                if (chain.certificates.isEmpty()) throw e;
-            }
-            return chain.certificates.stream().map(TlsPresentation::info).toList();
+            handshake(context, target.getHost(), port, timeoutMillis);
         } catch (GeneralSecurityException e) {
             throw new As2Exception("No se pudo inspeccionar el certificado TLS", e);
+        } catch (SSLException e) {
+            if (chain.certificates.isEmpty()) throw e;
+        }
+        return chain.certificates.stream().map(TlsPresentation::info).toList();
+    }
+
+    private static void handshake(SSLContext context, String host, int port, int timeoutMillis) throws IOException {
+        try (Socket tcp = new Socket()) {
+            tcp.connect(new InetSocketAddress(host, port), timeoutMillis);
+            inspectPeer(context, tcp, host, port, timeoutMillis);
+        }
+    }
+
+    private static void inspectPeer(SSLContext context, Socket tcp, String host, int port, int timeoutMillis)
+            throws IOException {
+        try (SSLSocket tls = (SSLSocket) context.getSocketFactory().createSocket(tcp, host, port, false)) {
+            tls.setSoTimeout(timeoutMillis);
+            tls.startHandshake();
         }
     }
 
