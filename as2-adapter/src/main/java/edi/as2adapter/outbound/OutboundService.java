@@ -64,15 +64,25 @@ public class OutboundService {
     }
 
     public Outcome send(Agreement agreement, byte[] content, String fileName, String user) {
+        return send(agreement, content, fileName, user, false);
+    }
+
+    public Outcome sendWatched(String as2Name, byte[] content, String fileName) {
+        Agreement agreement = partners.find(as2Name);
+        if (agreement == null) throw new IllegalArgumentException("Socio AS2 activo no encontrado");
+        return send(agreement, content, fileName, null, true);
+    }
+
+    private Outcome send(Agreement agreement, byte[] content, String fileName, String user, boolean watched) {
         var partner = agreement.partner();
         URI target = endpoint(partner.endpointUrl());
         var outgoing = agreement.outgoing();
         if (outgoing != null && outgoing.compression()) {
             throw new IllegalArgumentException("La compresión AS2 del socio requiere una configuración sin compresión");
         }
-        boolean requestMdn = partner.requestMdn();
-        boolean asynchronous = requestMdn && asynchronousMdn(agreement);
-        boolean signedMdn = requestMdn && (asynchronous || requestsSignedMdn(agreement));
+        boolean requestMdn = watched || partner.requestMdn();
+        boolean asynchronous = !watched && requestMdn && asynchronousMdn(agreement);
+        boolean signedMdn = watched || (requestMdn && (asynchronous || requestsSignedMdn(agreement)));
         var algorithms = algorithms(agreement);
         var instant = Instant.now();
         var recipients = certificates.recipients(partners.certificates(partner.id(), "ENCRYPTION"), instant);
@@ -88,10 +98,12 @@ public class OutboundService {
                 content, X12, fileName, identity.get(), recipients.getFirst());
         OutboundMessage message = builder.build(request, options);
         if (asynchronous) message = withCallback(message);
-        var stored = documents.ingest(partner.as2Name(), "OUTBOUND", content, Map.of(
+        var headers = Map.of(
                 "Message-ID", message.messageId(), "AS2-From", identity.as2Id(), "AS2-To", to,
                 "X-MIC", message.mic(), "X-MIC-Algorithm", message.micAlgorithm(),
-                "X-Signing-Algorithm", algorithms.signing(), "X-Encryption-Algorithm", algorithms.encryption()), user);
+                "X-Signing-Algorithm", algorithms.signing(), "X-Encryption-Algorithm", algorithms.encryption());
+        var stored = watched ? documents.ingestWatched(partner.as2Name(), content, headers)
+                : documents.ingest(partner.as2Name(), "OUTBOUND", content, headers, user);
 
         if (stored.duplicate() || !"CREATED".equals(stored.document().status())) {
             return new Outcome(stored.document().id(), message.messageId(), stored.document().status(),
@@ -100,7 +112,7 @@ public class OutboundService {
         SendResult result;
         if (asynchronous) documents.complete(stored.document().id(), new As2Documents.Result(MDN_PENDING, null, null));
         try {
-            result = transmit(partner, target, message, options, signers, instant);
+            result = transmit(partner, target, message, options, signers, instant, watched || partner.validateMic());
         } catch (As2Exception e) {
             return complete(partner.as2Name(), stored.document().id(), message, null, e.getMessage());
         }
@@ -142,13 +154,13 @@ public class OutboundService {
     }
 
     private SendResult transmit(Partner partner, URI target, OutboundMessage message, MessageBuilder.Options options,
-                                List<X509Certificate> signers, Instant instant) {
+                                List<X509Certificate> signers, Instant instant, boolean validateMic) {
         List<X509Certificate> tlsCertificates = "https".equalsIgnoreCase(target.getScheme())
                 ? PartnerCertificates.current(partners.certificates(partner.id(), "SSL"), instant) : List.of();
         boolean synchronousReceipt = options.requestMdn() && !message.httpHeaders().containsKey(RECEIPT_DELIVERY_OPTION);
         try (var http = tls.client(partner.id(), target, timeout(partner.connectionTimeoutSeconds(), 10), tlsCertificates)) {
             return new As2Client(http, timeout(partner.readTimeoutSeconds(), 60))
-                    .send(target, message, signers, synchronousReceipt, options.signedMdn(), partner.validateMic());
+                    .send(target, message, signers, synchronousReceipt, options.signedMdn(), validateMic);
         }
     }
 

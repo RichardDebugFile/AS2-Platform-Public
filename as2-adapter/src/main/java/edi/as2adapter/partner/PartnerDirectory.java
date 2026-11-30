@@ -47,6 +47,16 @@ public class PartnerDirectory {
         }
     }
 
+    public List<String> watchedPartners() {
+        try {
+            var result = http.get().uri("/internal/partners/filewatcher-enabled").retrieve()
+                    .body(new ParameterizedTypeReference<List<String>>() {});
+            return result == null ? List.of() : result;
+        } catch (RestClientException e) {
+            throw new As2Exception("No se pudo consultar los socios con envío automático", e);
+        }
+    }
+
     public record Agreement(Partner partner, Outgoing outgoing, Receipt mdn) {}
 
     public record Partner(UUID id, String as2Name, String partnerAs2Name, String endpointUrl, String signingAlgorithm,

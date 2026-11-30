@@ -26,8 +26,30 @@ public class As2Documents {
     }
 
     public Ingested ingest(String partner, String direction, byte[] content, Map<String, String> headers, String user) {
+        return ingest("/api/documents/ingest/as2?partner={partner}&direction={direction}",
+                new String[]{partner, direction}, content, headers, user);
+    }
+
+    public Ingested ingestWatched(String partner, byte[] content, Map<String, String> headers) {
+        return ingest("/internal/as2/filewatcher/ingest?partner={partner}", new String[]{partner}, content, headers,
+                "filewatcher");
+    }
+
+    public boolean validWatched(byte[] content) {
         try {
-            return http.post().uri("/api/documents/ingest/as2?partner={partner}&direction={direction}", partner, direction)
+            return Boolean.TRUE.equals(http.post().uri("/internal/as2/filewatcher/validate")
+                    .contentType(MediaType.APPLICATION_OCTET_STREAM).body(content).retrieve().body(Boolean.class));
+        } catch (RestClientResponseException e) {
+            if (e.getStatusCode().value() == 400) return false;
+            throw new As2Exception("No se pudo validar el archivo X12", e);
+        } catch (RestClientException e) {
+            throw new As2Exception("No se pudo validar el archivo X12", e);
+        }
+    }
+
+    private Ingested ingest(String route, String[] variables, byte[] content, Map<String, String> headers, String user) {
+        try {
+            return http.post().uri(route, (Object[]) variables)
                     .headers(h -> {
                         headers.forEach(h::set);
                         if (user != null && !user.isBlank()) h.set("X-User-Name", user);

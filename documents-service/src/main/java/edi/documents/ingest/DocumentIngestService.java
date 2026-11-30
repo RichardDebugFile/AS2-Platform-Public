@@ -32,6 +32,10 @@ public class DocumentIngestService {
     }
 
     public IngestResult ingest(IngestCommand command) {
+        return ingest(command, true);
+    }
+
+    public IngestResult ingest(IngestCommand command, boolean copyToFolder) {
         String user = RequestIdentity.currentUser();
         DocumentWriter.Stored stored = store(command, user);
         Document d = stored.document();
@@ -40,7 +44,7 @@ public class DocumentIngestService {
                     "Reintento con un Message-ID ya registrado: se devuelve el documento existente " + d.getTypeCode()));
             return new IngestResult(d, IngestOutcome.DUPLICATE);
         }
-        d = writer.copyToPartner(d.getId());
+        if (copyToFolder) d = writer.copyToPartner(d.getId());
         boolean valid = d.getStatus() != DocumentStatus.VALIDATION_FAILED;
         String event = d.getDirection() == Direction.INBOUND ? "DOCUMENT_RECEIVED" : "DOCUMENT_CREATED";
         String detail = "Documento " + d.getTypeCode() + " " + d.getVersion() + " guardado (ISA " + d.getIsaControl()

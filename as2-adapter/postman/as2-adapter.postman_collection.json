@@ -519,6 +519,25 @@
       ]
     },
     {
+      "name": "Estado del envío automático",
+      "request": { "method": "GET", "url": "{{host}}/api/as2/filewatcher/status" },
+      "event": [{
+        "listen": "test",
+        "script": {
+          "type": "text/javascript",
+          "exec": [
+            "pm.test('El estado del FileWatcher incluye modo y socios', () => {",
+            "  pm.response.to.have.status(200);",
+            "  const data = pm.response.json();",
+            "  pm.expect(data.enabled).to.be.a('boolean');",
+            "  pm.expect(data.mode).to.be.oneOf(['DYNAMIC', 'EXPLICIT']);",
+            "  pm.expect(data.partners).to.be.an('array');",
+            "});"
+          ]
+        }
+      }]
+    },
+    {
       "name": "Limpieza",
       "description": "Vuelve a entrar como ADMIN y desactiva el usuario AUDITOR creado por la prueba.",
       "item": [

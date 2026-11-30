@@ -6,6 +6,9 @@ Qué cambia en cada versión y para qué sirve. Escrito para quien administra o 
 
 ## Sin publicar
 
+- Envío automático desde Outgoing. Los documentos con MDN procesado se archivan y los rechazos
+  quedan en Error con un archivo de diagnóstico. La consola permite consultar y subir archivos.
+
 - Gestión de MDN emitidos y recibidos desde el detalle del documento, con descarga del acuse,
   validación del MIC, registro de la recepción asíncrona y avisos por acuses pendientes.
 

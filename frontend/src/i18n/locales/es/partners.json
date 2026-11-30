@@ -128,6 +128,17 @@
     "SIGNED": "Firmado",
     "UNSIGNED": "Sin firma"
   },
+  "watcher": {
+    "title": "Archivos del socio",
+    "enabled": "Envío automático activo",
+    "disabled": "Envío automático inactivo",
+    "folder": "Carpeta de archivos",
+    "refresh": "Actualizar archivos",
+    "upload": "Subir para enviar",
+    "empty": "La carpeta está vacía",
+    "processing": "Archivo reservado por el ciclo de envío",
+    "download": "Descargar"
+  },
   "folders": {
     "state": "Etapa",
     "health": "Estado",
