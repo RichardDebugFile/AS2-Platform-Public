@@ -144,8 +144,11 @@ class OutboundServiceTest {
         server.createContext("/as2", exchange -> {
             callback.set(exchange.getRequestHeaders().getFirst("Receipt-Delivery-Option"));
             exchange.getRequestBody().transferTo(java.io.OutputStream.nullOutputStream());
-            exchange.sendResponseHeaders(200, -1);
-            exchange.close();
+            byte[] transportAck = "Entrega aceptada".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+            try (exchange) {
+                exchange.sendResponseHeaders(200, transportAck.length);
+                exchange.getResponseBody().write(transportAck);
+            }
         });
         server.start();
         try {

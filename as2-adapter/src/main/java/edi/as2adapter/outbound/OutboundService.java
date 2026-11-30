@@ -30,6 +30,7 @@ import org.springframework.stereotype.Service;
 public class OutboundService {
 
     public static final String X12 = "application/edi-x12";
+    private static final String RECEIPT_DELIVERY_OPTION = "Receipt-Delivery-Option";
     private static final String FAILED = "SEND_FAILED";
     private static final String MDN_FAILED = "MDN_FAILED";
     private static final String MDN_PENDING = "MDN_PENDING";
@@ -108,7 +109,7 @@ public class OutboundService {
         } catch (As2Exception e) {
             return complete(partner.as2Name(), stored.document().id(), message, null, e.getMessage());
         }
-        if (asynchronous && result.mdn() == null) {
+        if (asynchronous) {
             return new Outcome(stored.document().id(), message.messageId(), MDN_PENDING, message.mic(), false, null, null);
         }
         return complete(partner.as2Name(), stored.document().id(), message, result, result.rejection());
@@ -128,7 +129,7 @@ public class OutboundService {
         URI callback = receiptCallback.isBlank() ? endpoint(publicUrl).resolve("/internal/as2/mdn-callback")
                 : endpoint(receiptCallback);
         var headers = new HashMap<>(message.httpHeaders());
-        headers.put("Receipt-Delivery-Option", callback.toASCIIString());
+        headers.put(RECEIPT_DELIVERY_OPTION, callback.toASCIIString());
         return new OutboundMessage(message.messageId(), Map.copyOf(headers), message.body(), message.mic(),
                 message.micAlgorithm());
     }
@@ -137,9 +138,10 @@ public class OutboundService {
                                 List<X509Certificate> signers, Instant instant) {
         List<X509Certificate> tlsCertificates = "https".equalsIgnoreCase(target.getScheme())
                 ? PartnerCertificates.current(partners.certificates(partner.id(), "SSL"), instant) : List.of();
+        boolean synchronousReceipt = options.requestMdn() && !message.httpHeaders().containsKey(RECEIPT_DELIVERY_OPTION);
         try (var http = tls.client(partner.id(), target, timeout(partner.connectionTimeoutSeconds(), 10), tlsCertificates)) {
             return new As2Client(http, timeout(partner.readTimeoutSeconds(), 60))
-                    .send(target, message, signers, options.requestMdn(), options.signedMdn(), partner.validateMic());
+                    .send(target, message, signers, synchronousReceipt, options.signedMdn(), partner.validateMic());
         }
     }
 
