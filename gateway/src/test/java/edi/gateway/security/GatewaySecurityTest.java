@@ -101,8 +101,9 @@ class GatewaySecurityTest {
     @RestController
     static class Sumidero {
         @RequestMapping("/__sumidero")
-        ResponseEntity<Void> aceptar(@RequestHeader(value = "X-User-Name", required = false) String usuario) {
-            return ResponseEntity.noContent().header("X-Visto-Usuario", usuario == null ? "" : usuario).build();
+        ResponseEntity<Void> aceptar(@RequestHeader(value = "X-User-Name", defaultValue = "") String usuario,
+                                     @RequestHeader(value = "X-User-Admin", defaultValue = "false") String admin) {
+            return ResponseEntity.noContent().header("X-Visto-Usuario", usuario).header("X-Visto-Admin", admin).build();
         }
     }
 
@@ -317,6 +318,16 @@ class GatewaySecurityTest {
                 .header("X-User-Name", "suplantador")
                 .exchange()
                 .expectHeader().valueEquals("X-Visto-Usuario", "");
+    }
+
+    @Test
+    void soloElJwtDeAdminAutenticaLaConfirmacionDeProduccion() {
+        client.get().uri("/api/partners").cookie("access_token", OPERADOR).header("X-User-Admin", "true")
+                .exchange().expectHeader().valueEquals("X-Visto-Admin", "false");
+        client.get().uri("/api/partners").cookie("access_token", ADMIN)
+                .exchange().expectHeader().valueEquals("X-Visto-Admin", "true");
+        client.get().uri("/.well-known/jwks.json").header("X-User-Admin", "true")
+                .exchange().expectHeader().valueEquals("X-Visto-Admin", "false");
     }
 
     @Test

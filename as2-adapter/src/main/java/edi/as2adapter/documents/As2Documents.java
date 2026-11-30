@@ -62,6 +62,15 @@ public class As2Documents {
         }
     }
 
+    public byte[] connectivityAck(String sender, String receiver) {
+        try {
+            return http.post().uri("/internal/as2/test997?sender={sender}&receiver={receiver}", sender, receiver)
+                    .retrieve().body(byte[].class);
+        } catch (RestClientException e) {
+            throw new As2Exception("No se pudo generar el 997 de prueba", e);
+        }
+    }
+
     public record Ingested(String outcome, Document document) {
         public boolean duplicate() {
             return "DUPLICATE".equals(outcome);

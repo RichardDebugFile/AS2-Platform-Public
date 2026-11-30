@@ -2,6 +2,7 @@ package edi.documents.web;
 
 import edi.documents.ingest.DocumentWriter;
 import edi.documents.store.DocumentStatus;
+import edi.documents.x12.X12Document.Party;
 import edi.documents.x12.X12Generator;
 import edi.documents.x12.X12Parser;
 import java.time.Clock;
@@ -14,6 +15,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -43,6 +45,13 @@ public class InternalAs2Controller {
         var document = X12Parser.parse(original);
         long control = ThreadLocalRandom.current().nextLong(1, 1_000_000_000L);
         return X12Generator.functionalAck(document, "P".equals(document.usageIndicator()), control,
+                LocalDateTime.now(clock));
+    }
+
+    @PostMapping(value = "/internal/as2/test997", produces = MediaType.TEXT_PLAIN_VALUE)
+    public String connectivityAck(@RequestParam String sender, @RequestParam String receiver) {
+        long control = ThreadLocalRandom.current().nextLong(1, 1_000_000_000L);
+        return X12Generator.connectivityAck(new Party("ZZ", sender), new Party("ZZ", receiver), control,
                 LocalDateTime.now(clock));
     }
 }

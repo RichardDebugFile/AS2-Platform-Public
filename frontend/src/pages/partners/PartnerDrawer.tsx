@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import CertificatesPanel from "./CertificatesPanel";
 import PartnerDocumentTypesPanel from "./PartnerDocumentTypesPanel";
 import FoldersPanel from "./FoldersPanel";
+import PartnerTestPanel from "./PartnerTestPanel";
 import { FIELD_TAB, NEW_PARTNER, editableFields, endpointPreview } from "./partnerForm";
 import {
     usePartnersStore,
@@ -411,6 +412,8 @@ export default function PartnerDrawer({ partner, readOnly, isAdmin = false, onCl
               { key: "outgoing", label: t("drawer.tabs.outgoing"), children: outgoing, forceRender: true },
               { key: "incoming", label: t("drawer.tabs.incoming"), children: incoming, forceRender: true },
               { key: "mdn", label: t("drawer.tabs.mdn"), children: mdn, forceRender: true },
+              { key: "test", label: t("diagnostics.tab", { ns: "common" }),
+                children: <PartnerTestPanel partner={partner} canEdit={!readOnly} isAdmin={isAdmin} /> },
               {
                   key: "folders",
                   label: t("drawer.tabs.folders"),

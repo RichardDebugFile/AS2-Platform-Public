@@ -113,6 +113,12 @@ public final class X12Generator {
         return wrap(env, "997", body);
     }
 
+    /** Acuse de conectividad sin transacciones comerciales, siempre en modo de prueba. */
+    public static String connectivityAck(Party sender, Party receiver, long controlNumber, LocalDateTime at) {
+        Envelope envelope = Envelope.of(sender, receiver, "4010", false, controlNumber, at);
+        return wrap(envelope, "997", List.of(seg("AK1", "PO", "1"), seg("AK9", "A", "0", "0", "0")));
+    }
+
     /** Anuncio de promocion 889: vigencia de la promocion y proveedor. */
     public static String promotion(Envelope env, Promotion p) {
         if (p.end().isBefore(p.start())) {

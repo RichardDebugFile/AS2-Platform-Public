@@ -1,4 +1,34 @@
 {
+  "diagnostics": {
+    "tab": "Prueba",
+    "profile": "Perfil del servidor",
+    "ping": "Probar conexión",
+    "inspect": "Ver certificado TLS",
+    "reachable": "Alcanzable (HTTP {{code}}, {{ms}} ms)",
+    "testSend": "Enviar 997 de prueba",
+    "testResult": "Resultado del envío de prueba",
+    "confirmProduction": "Enviar un 997 de prueba al socio en producción",
+    "subject": "Sujeto",
+    "issuer": "Emisor",
+    "validFrom": "Válido desde",
+    "expiry": "Válido hasta",
+    "fingerprint": "Huella SHA-256",
+    "noTls": "El endpoint usa HTTP y no presenta certificados TLS.",
+    "trust": "Cargar como SSL",
+    "confirmTrust": "Comprueba la huella con el socio antes de confiar en este certificado",
+    "uploaded": "Certificado SSL registrado",
+    "as2Certificate": "Certificado AS2 público",
+    "publicTls": "Certificado TLS público",
+    "download": "Descargar certificado",
+    "problems": {
+      "TLS": "Error de certificado TLS. Revisa el certificado presentado por el socio.",
+      "DNS": "No se pudo resolver el nombre del socio.",
+      "TIMEOUT": "Tiempo de espera agotado.",
+      "CONNECTION": "No se pudo conectar al socio.",
+      "INTERRUPTED": "Prueba interrumpida.",
+      "IO": "Error de comunicación con el socio."
+    }
+  },
   "app": {
     "name": "Plataforma AS2/EDI",
     "subtitle": "Intercambio electrónico de documentos B2B por AS2",
