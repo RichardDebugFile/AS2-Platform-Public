@@ -128,6 +128,7 @@ describe("inicio (tablero)", () => {
 
         expect(await screen.findByText("Ningún documento con resultado final")).toBeInTheDocument();
         expect(screen.getAllByText("No hay documentos en el rango elegido.").length).toBeGreaterThan(0);
+        expect(screen.getByText(/Recibidos 0 · Enviados 0/)).toBeInTheDocument();
         expect(screen.queryByTestId("outcome-OK")).not.toBeInTheDocument();
     });
 

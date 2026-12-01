@@ -231,7 +231,8 @@ export default function HomePage() {
                 <Col xs={24} xl={12}>
                     <Card size="small" title={t("home.report.title")}>
                         <Typography.Text>{t("home.report.results", {
-                            inbound: data?.byDirection?.INBOUND ?? "-", outbound: data?.byDirection?.OUTBOUND ?? "-",
+                            inbound: data ? (data.byDirection.INBOUND ?? 0) : "-",
+                            outbound: data ? (data.byDirection.OUTBOUND ?? 0) : "-",
                             rate: data?.mdnRate == null ? t("home.report.noRate") : `${nf.format(data.mdnRate)} %`,
                         })}</Typography.Text>
                         <List size="small" dataSource={Object.entries(data?.byType ?? {})}

@@ -60,6 +60,32 @@ class DashboardControllerTest {
                 .isInstanceOf(ResponseStatusException.class).hasMessageContaining("400");
     }
 
+    @Test
+    void devuelveElDirectorioSinFiltrosCuandoFallaDocumentos() throws Exception {
+        var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        try {
+            server.createContext("/api/documents/dashboard", exchange -> {
+                try (exchange) { exchange.sendResponseHeaders(503, -1); }
+            });
+            server.createContext("/internal/partners/dashboard", exchange -> {
+                byte[] data = "{\"partners\":[\"OPENAS2\"]}".getBytes(StandardCharsets.UTF_8);
+                try (exchange) {
+                    exchange.getResponseHeaders().set("Content-Type", "application/json");
+                    exchange.sendResponseHeaders(200, data.length);
+                    exchange.getResponseBody().write(data);
+                }
+            });
+            server.start();
+            var result = new DashboardController(url(server), url(server), 3000)
+                    .dashboard(null, null, null, null, JWT).block(Duration.ofSeconds(4));
+            assertThat(result.documents()).isNull();
+            assertThat(result.directory()).containsEntry("partners", java.util.List.of("OPENAS2"));
+            assertThat(result.unavailable()).containsExactly("documents");
+        } finally {
+            server.stop(0);
+        }
+    }
+
     private static String url(HttpServer server) {
         return "http://127.0.0.1:" + server.getAddress().getPort();
     }

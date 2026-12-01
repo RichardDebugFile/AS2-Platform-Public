@@ -88,7 +88,8 @@ export const dashboardApi = {
     },
     overview: (filter: DashboardFilter = {}) => {
         const q = dashboardParams(filter);
-        return dataService.get<DashboardOverview>(`/dashboard${q ? `?${q}` : ""}`);
+        const route = q ? `/dashboard?${q}` : "/dashboard";
+        return dataService.get<DashboardOverview>(route);
     },
     report: (filter: DashboardFilter = {}) =>
         `${resolveHost("/documents/report.csv") ?? ""}/documents/report.csv?${dashboardParams(filter)}`,

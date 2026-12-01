@@ -1,5 +1,6 @@
 package edi.gateway.status;
 
+import java.net.URI;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -16,6 +17,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.reactive.function.client.WebClient;
 import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.util.UriBuilder;
 import reactor.core.publisher.Mono;
 
 @RestController
@@ -42,14 +44,7 @@ public class DashboardController {
         if (from != null && to != null && (from.isAfter(to) || from.plusDays(366).isBefore(to))) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Rango de fechas inválido");
         }
-        var counts = documents.get().uri(uri -> {
-            uri.path("/api/documents/dashboard");
-            if (from != null) uri.queryParam("from", from);
-            if (to != null) uri.queryParam("to", to);
-            if (direction != null) uri.queryParam("direction", direction);
-            if (partner != null) uri.queryParam("partner", "{partner}");
-            return partner == null ? uri.build() : uri.build(partner);
-        });
+        var counts = documents.get().uri(uri -> documentsUri(uri, from, to, direction, partner));
         var directory = partners.get().uri("/internal/partners/dashboard");
         return Mono.zip(source(counts, jwt), source(directory, jwt)).map(result -> {
             var missing = new ArrayList<String>(2);
@@ -57,6 +52,15 @@ public class DashboardController {
             if (result.getT2().isEmpty()) missing.add("partners");
             return new Overview(result.getT1().isEmpty() ? null : result.getT1(), result.getT2(), missing);
         });
+    }
+
+    private static URI documentsUri(UriBuilder uri, LocalDate from, LocalDate to, String direction, String partner) {
+        uri.path("/api/documents/dashboard");
+        if (from != null) uri.queryParam("from", from);
+        if (to != null) uri.queryParam("to", to);
+        if (direction != null) uri.queryParam("direction", direction);
+        if (partner == null) return uri.build();
+        return uri.queryParam("partner", "{partner}").build(partner);
     }
 
     private Mono<Map<String, Object>> source(WebClient.RequestHeadersSpec<?> request, Jwt jwt) {
