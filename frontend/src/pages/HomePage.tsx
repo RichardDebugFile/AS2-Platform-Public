@@ -1,17 +1,16 @@
 import { CheckCircleOutlined, CloseCircleOutlined, FileTextOutlined, ReloadOutlined, RiseOutlined } from "@ant-design/icons";
-import { Alert, Button, Card, Col, DatePicker, Empty, Row, Select, Space, Statistic, Table, Typography } from "antd";
+import { Alert, Button, Card, Col, DatePicker, Empty, List, Row, Select, Space, Statistic, Table, Typography } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import dayjs, { type Dayjs } from "dayjs";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useLocation } from "react-router-dom";
 import type { DeniedState } from "../routes/RequireRole";
-import { dashboardApi, type Dashboard, type DashboardFilter, type PartnerTraffic } from "../service/dashboardApi";
-import type { ApiResponse } from "../service/dataService";
+import { dashboardApi, type DashboardFilter, type DashboardOverview, type PartnerTraffic } from "../service/dashboardApi";
 import { DIRECTIONS, type Direction } from "../service/documentsApi";
 import { useAuthStore } from "../store/authStore";
-import { usePartnersStore } from "../store/partnersStore";
 import { color } from "../theme";
+import { formatDateTime } from "../utils/dateTime";
 import OutcomeBar from "./home/OutcomeBar";
 import SystemStatusCard from "./home/SystemStatusCard";
 
@@ -19,7 +18,7 @@ import SystemStatusCard from "./home/SystemStatusCard";
 const TrafficByDayChart = lazy(() => import("./home/TrafficByDayChart"));
 
 /** Dias que muestra el tablero al abrirse (el de hoy incluido). */
-export const DEFAULT_DAYS = 7;
+export const DEFAULT_DAYS = 30;
 
 type Range = [Dayjs, Dayjs];
 
@@ -47,40 +46,33 @@ export default function HomePage() {
     const user = useAuthStore((s) => s.user);
     const roles = (user?.roles ?? []).map((r) => t(`roles.${r}`)).join(", ");
     const denied = (useLocation().state as DeniedState | null)?.denied;
-    const partners = usePartnersStore((s) => s.partners);
-    const fetchPartners = usePartnersStore((s) => s.fetchPartners);
-
     const [filters, setFilters] = useState<Filters>(() => ({ range: defaultRange() }));
-    const [data, setData] = useState<Dashboard | null>(null);
+    const [overview, setOverview] = useState<DashboardOverview | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [loading, setLoading] = useState(true);
+    const [revision, setRevision] = useState(0);
+    const data = overview?.documents;
 
-    const apply = useCallback((r: ApiResponse<Dashboard>) => {
-        setLoading(false);
-        if (r.ok) {
-            setData(r.data);
-            setError(null);
-        } else {
-            setError(r.error.message);
-        }
-    }, []);
-
-    const load = (f: Filters) => {
+    const load = useCallback((f: Filters) => {
         setFilters(f);
         setLoading(true);
-        void dashboardApi.dashboard(toApi(f)).then(apply);
-    };
+        setRevision(value => value + 1);
+    }, []);
 
     useEffect(() => {
-        void dashboardApi.dashboard(toApi({ range: defaultRange() })).then(apply);
-        void fetchPartners(false);
-    }, [apply, fetchPartners]);
+        let active = true;
+        void dashboardApi.overview(toApi(filters)).then(result => {
+            if (!active) return;
+            setLoading(false);
+            setOverview(result.ok ? result.data : null);
+            setError(result.ok ? null : result.error.message);
+        });
+        return () => { active = false; };
+    }, [filters, revision]);
 
     const nf = useMemo(() => new Intl.NumberFormat(i18n.language), [i18n.language]);
-    const partnerOptions = useMemo(
-        () => [...new Set((Array.isArray(partners) ? partners : []).map((p) => p.as2Name))].sort((a, b) => a.localeCompare(b)).map((n) => ({ value: n, label: n })),
-        [partners],
-    );
+    const unavailable = overview?.unavailable ?? [];
+    const partnerOptions = (overview?.directory?.partners ?? []).map(name => ({ value: name, label: name }));
 
     const columns: ColumnsType<PartnerTraffic> = [
         { title: t("home.byPartner.partner"), dataIndex: "partner", render: (v: string) => <span className="nowrap">{v}</span> },
@@ -155,20 +147,23 @@ export default function HomePage() {
                             {t("home.filters.refresh")}
                         </Button>
                         <Button onClick={() => load({ range: defaultRange() })}>{t("home.filters.clear")}</Button>
+                        <Button href={dashboardApi.report(toApi(filters))} download>{t("home.report.download")}</Button>
                     </Space>
                 </Space>
             </Card>
 
             {error && <Alert type="error" showIcon message={t("home.error", { message: error })} />}
+            {unavailable.length > 0 && <Alert type="warning" showIcon
+                message={t("home.partial", { sources: unavailable.map(source => t(`home.sources.${source}`)).join(", ") })} />}
 
             <Row gutter={[12, 12]}>
                 <Col xs={12} lg={6}>
                     <Card size="small" className="kpi-card">
                         <Statistic
                             title={t("home.kpi.total")}
-                            value={data?.total ?? 0}
+                            value={data?.total ?? "-"}
                             loading={loading && !data}
-                            formatter={(v) => nf.format(Number(v))}
+                            formatter={(v) => typeof v === "number" ? nf.format(v) : v}
                             prefix={<FileTextOutlined style={{ color: color.primary }} />}
                         />
                         <Typography.Text type="secondary" style={{ fontSize: 12 }}>
@@ -180,9 +175,9 @@ export default function HomePage() {
                     <Card size="small" className="kpi-card">
                         <Statistic
                             title={t("home.kpi.ok")}
-                            value={data?.ok ?? 0}
+                            value={data?.ok ?? "-"}
                             loading={loading && !data}
-                            formatter={(v) => nf.format(Number(v))}
+                            formatter={(v) => typeof v === "number" ? nf.format(v) : v}
                             prefix={<CheckCircleOutlined style={{ color: color.success }} />}
                         />
                     </Card>
@@ -191,9 +186,9 @@ export default function HomePage() {
                     <Card size="small" className="kpi-card">
                         <Statistic
                             title={t("home.kpi.failed")}
-                            value={data?.failed ?? 0}
+                            value={data?.failed ?? "-"}
                             loading={loading && !data}
-                            formatter={(v) => nf.format(Number(v))}
+                            formatter={(v) => typeof v === "number" ? nf.format(v) : v}
                             prefix={<CloseCircleOutlined style={{ color: color.error }} />}
                         />
                     </Card>
@@ -228,6 +223,32 @@ export default function HomePage() {
                 <Col xs={24} xl={8}>
                     <Card size="small" title={t("home.outcome.title")}>
                         {data && !empty ? <OutcomeBar data={data} /> : <Empty description={t("home.empty")} />}
+                    </Card>
+                </Col>
+            </Row>
+
+            <Row gutter={[12, 12]}>
+                <Col xs={24} xl={12}>
+                    <Card size="small" title={t("home.report.title")}>
+                        <Typography.Text>{t("home.report.results", {
+                            inbound: data?.byDirection?.INBOUND ?? "-", outbound: data?.byDirection?.OUTBOUND ?? "-",
+                            rate: data?.mdnRate == null ? t("home.report.noRate") : `${nf.format(data.mdnRate)} %`,
+                        })}</Typography.Text>
+                        <List size="small" dataSource={Object.entries(data?.byType ?? {})}
+                            renderItem={([type, count]) => <List.Item>{type} · {nf.format(count)}</List.Item>} />
+                    </Card>
+                </Col>
+                <Col xs={24} xl={12}>
+                    <Card size="small" title={t("home.expiring.title")}>
+                        <List size="small" dataSource={overview?.directory?.expiring ?? []}
+                            locale={{ emptyText: t(unavailable.includes("partners") ? "home.expiring.unavailable" : "home.expiring.empty") }}
+                            renderItem={certificate => <List.Item>{t("home.expiring.item", certificate)}</List.Item>} />
+                    </Card>
+                </Col>
+                <Col xs={24}>
+                    <Card size="small" title={t("home.report.errors")}>
+                        <List size="small" rowKey="id" dataSource={data?.recentErrors ?? []}
+                            renderItem={item => <List.Item>{item.partner} · {item.type} · {td(`repository.status.${item.status}`)} · {formatDateTime(item.createdAt, i18n.language)}</List.Item>} />
                     </Card>
                 </Col>
             </Row>

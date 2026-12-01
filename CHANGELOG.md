@@ -6,6 +6,9 @@ Qué cambia en cada versión y para qué sirve. Escrito para quien administra o 
 
 ## Sin publicar
 
+- Tablero de los últimos 30 días con certificados próximos a vencer, datos parciales y reporte CSV
+  por rango y socio. La cabecera muestra la salud del flujo AS2.
+
 - Diagnóstico AS2 por socio desde la consola. Permite comprobar el alcance HTTP, inspeccionar el
   certificado TLS, enviar un 997 de prueba y descargar los certificados públicos de la plataforma.
 

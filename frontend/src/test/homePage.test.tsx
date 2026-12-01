@@ -6,7 +6,7 @@ import AppProviders from "../AppProviders";
 import HomePage, { DEFAULT_DAYS } from "../pages/HomePage";
 import { dashboardParams } from "../service/dashboardApi";
 import { useAuthStore } from "../store/authStore";
-import { usePartnersStore } from "../store/partnersStore";
+import { useSystemStatusStore } from "../store/systemStatusStore";
 import { AUDITOR, json, resetAuth, stubFetch } from "./helpers";
 
 const dashboard = {
@@ -55,16 +55,20 @@ const status = {
 
 let fetchMock: Mock;
 let dashboardBody: unknown = dashboard;
+let directory: Record<string, unknown> = {};
+let unavailable: string[] = [];
 const paths = () => fetchMock.mock.calls.map((c) => String(c[0]).replace("https://as2.example.com/api", ""));
 
 beforeEach(() => {
     resetAuth();
     dashboardBody = dashboard;
-    usePartnersStore.setState({ partners: [] });
+    directory = { partners: ["SOCIO-A", "SOCIO-B"], expiring: [] };
+    unavailable = [];
+    useSystemStatusStore.setState({ data: null, error: null, loading: false, checkedAt: 0 });
     fetchMock = stubFetch();
     fetchMock.mockImplementation(async (url: string) => {
         const path = String(url).replace("https://as2.example.com/api", "");
-        if (path.startsWith("/documents/dashboard")) return json(200, dashboardBody);
+        if (path.startsWith("/dashboard?")) return json(200, { documents: dashboardBody, directory, unavailable });
         if (path === "/system/status") return json(200, status);
         if (path.startsWith("/partners")) {
             return json(200, [
@@ -96,11 +100,11 @@ describe("inicio (tablero)", () => {
         );
     });
 
-    it("pide los ultimos siete dias al abrirse", async () => {
+    it("pide los últimos 30 días al abrirse", async () => {
         renderHome();
         const to = dayjs().format("YYYY-MM-DD");
         const from = dayjs().subtract(DEFAULT_DAYS - 1, "day").format("YYYY-MM-DD");
-        await waitFor(() => expect(paths()).toContain(`/documents/dashboard?from=${from}&to=${to}`));
+        await waitFor(() => expect(paths()).toContain(`/dashboard?from=${from}&to=${to}`));
     });
 
     it("muestra las cifras, el resultado y el trafico por socio", async () => {
@@ -140,7 +144,7 @@ describe("inicio (tablero)", () => {
     it("informa si el tablero no carga", async () => {
         fetchMock.mockImplementation(async (url: string) => {
             const path = String(url).replace("https://as2.example.com/api", "");
-            if (path.startsWith("/documents/dashboard")) return json(400, { message: "El rango no puede superar 366 dias" });
+            if (path.startsWith("/dashboard?")) return json(400, { message: "El rango no puede superar 366 dias" });
             if (path === "/system/status") return json(200, status);
             return json(200, []);
         });
@@ -157,5 +161,23 @@ describe("inicio (tablero)", () => {
         const partners = screen.getByTestId("service-partners-service");
         expect(within(partners).getByText("En línea")).toBeInTheDocument();
         expect(within(partners).getByText("12 ms")).toBeInTheDocument();
+    });
+
+    it("mantiene las cifras cuando falla el directorio y avisa del dato parcial", async () => {
+        directory = {};
+        unavailable = ["partners"];
+        renderHome();
+        expect(await screen.findByText(/Datos parciales.*Socios y certificados/)).toBeInTheDocument();
+        expect(screen.getByText("En curso: 1 · Repetidos: 1")).toBeInTheDocument();
+    });
+
+    it("muestra el certificado por caducar y prepara el CSV con el socio seleccionado", async () => {
+        directory.expiring = [{ partner: "SOCIO-A", usage: "SIGNATURE", daysRemaining: 20 }];
+        renderHome();
+        expect(await screen.findByText("SOCIO-A · SIGNATURE · quedan 20 días")).toBeInTheDocument();
+        fireEvent.mouseDown(screen.getByRole("combobox", { name: "Socio" }));
+        fireEvent.click(await screen.findByTitle("SOCIO-A"));
+        const download = screen.getByRole("link", { name: "Descargar CSV" });
+        expect(download.getAttribute("href")).toMatch(/\/documents\/report\.csv\?from=.+&to=.+&partner=SOCIO-A$/);
     });
 });

@@ -1,5 +1,6 @@
 package edi.partners.web;
 
+import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.startsWith;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -15,6 +16,8 @@ import com.jayway.jsonpath.JsonPath;
 import edi.partners.config.RequestIdentity;
 import edi.partners.testsupport.TestCertificates;
 import java.nio.file.Path;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -68,6 +71,21 @@ class PartnerCertificateApiIntegrationTest {
 
     private static String id(ResultActions r) throws Exception {
         return JsonPath.read(r.andReturn().getResponse().getContentAsString(), "$.certificate.id");
+    }
+
+    @Test
+    void elTableroMuestraCertificadosActivosDeLosProximosTreintaDias() throws Exception {
+        String p = create("SOCIO-EXPIRA");
+        Instant now = Instant.now().truncatedTo(ChronoUnit.SECONDS);
+        String start = now.minus(1, ChronoUnit.DAYS).toString();
+        upload(p, "SIGNATURE", TestCertificates.cert("por-vencer").valid(start, now.plus(20, ChronoUnit.DAYS)
+                .plus(30, ChronoUnit.MINUTES).toString()).pem()).andExpect(status().isCreated());
+        upload(p, "ENCRYPTION", TestCertificates.cert("vigente").valid(start, now.plus(60, ChronoUnit.DAYS).toString()).pem())
+                .andExpect(status().isCreated());
+        mvc.perform(get("/internal/partners/dashboard"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.partners[?(@ == 'SOCIO-EXPIRA')]").isNotEmpty())
+                .andExpect(jsonPath("$.expiring[?(@.partner == 'SOCIO-EXPIRA')].daysRemaining").value(contains(20)));
     }
 
     @Test

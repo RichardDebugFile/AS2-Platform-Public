@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import logo from "../assets/logo.svg";
 import LanguageSelector from "../components/LanguageSelector";
+import FlowHealth from "../components/FlowHealth";
 import SessionGuard from "../session/SessionGuard";
 import { useAuthStore } from "../store/authStore";
 import { initials } from "./initials";
@@ -66,6 +67,7 @@ export default function AppLayout() {
                         {here && <span className="app-header-section">{t(here.section.label)}</span>}
                         <Typography.Title level={1}>{here ? t(here.entry.label) : t("app.name")}</Typography.Title>
                     </div>
+                    <FlowHealth />
                     <LanguageSelector />
                     <Dropdown menu={{ items: userMenu }} trigger={["click"]} placement="bottomRight">
                         <button type="button" className="app-user" aria-label={user?.username}>
