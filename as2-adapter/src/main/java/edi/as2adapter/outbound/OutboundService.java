@@ -73,12 +73,7 @@ public class OutboundService {
         boolean requestMdn = partner.requestMdn();
         boolean asynchronous = requestMdn && asynchronousMdn(agreement);
         boolean signedMdn = requestMdn && (asynchronous || requestsSignedMdn(agreement));
-        String signing = outgoing == null ? partner.signingAlgorithm()
-                : first(outgoing.signingAlgorithm(), partner.signingAlgorithm());
-        String encryption = outgoing == null ? partner.encryptionAlgorithm()
-                : first(outgoing.encryptionAlgorithm(), partner.encryptionAlgorithm());
-        signing = first(signing, "RSA_SHA256");
-        encryption = first(encryption, "AES256");
+        var algorithms = algorithms(agreement);
         var instant = Instant.now();
         var recipients = certificates.recipients(partners.certificates(partner.id(), "ENCRYPTION"), instant);
         if (recipients.isEmpty()) throw new IllegalArgumentException("Cargue un certificado de cifrado activo del socio");
@@ -87,8 +82,8 @@ public class OutboundService {
         if (signedMdn && signers.isEmpty()) throw new IllegalArgumentException("Cargue un certificado de firma activo del socio");
 
         String to = first(partner.partnerAs2Name(), partner.as2Name());
-        var options = new MessageBuilder.Options(signing.replace("RSA_", ""),
-                first(partner.micAlgorithm(), MessageBuilder.MIC_ALGORITHM), encryption, recipients, requestMdn, signedMdn);
+        var options = new MessageBuilder.Options(algorithms.signing().replace("RSA_", ""),
+                first(partner.micAlgorithm(), MessageBuilder.MIC_ALGORITHM), algorithms.encryption(), recipients, requestMdn, signedMdn);
         var request = new MessageBuilder.Request(identity.as2Id(), to, identity.receiptAddress(),
                 content, X12, fileName, identity.get(), recipients.getFirst());
         OutboundMessage message = builder.build(request, options);
@@ -96,7 +91,7 @@ public class OutboundService {
         var stored = documents.ingest(partner.as2Name(), "OUTBOUND", content, Map.of(
                 "Message-ID", message.messageId(), "AS2-From", identity.as2Id(), "AS2-To", to,
                 "X-MIC", message.mic(), "X-MIC-Algorithm", message.micAlgorithm(),
-                "X-Signing-Algorithm", signing, "X-Encryption-Algorithm", encryption), user);
+                "X-Signing-Algorithm", algorithms.signing(), "X-Encryption-Algorithm", algorithms.encryption()), user);
 
         if (stored.duplicate() || !"CREATED".equals(stored.document().status())) {
             return new Outcome(stored.document().id(), message.messageId(), stored.document().status(),
@@ -119,6 +114,18 @@ public class OutboundService {
         var mdn = agreement.mdn();
         return "ASYNC".equals(mdn == null ? agreement.partner().mdnMode() : mdn.deliveryMode());
     }
+
+    private static Algorithms algorithms(Agreement agreement) {
+        var partner = agreement.partner();
+        var outgoing = agreement.outgoing();
+        String signing = outgoing == null ? partner.signingAlgorithm()
+                : first(outgoing.signingAlgorithm(), partner.signingAlgorithm());
+        String encryption = outgoing == null ? partner.encryptionAlgorithm()
+                : first(outgoing.encryptionAlgorithm(), partner.encryptionAlgorithm());
+        return new Algorithms(first(signing, "RSA_SHA256"), first(encryption, "AES256"));
+    }
+
+    private record Algorithms(String signing, String encryption) {}
 
     private static boolean requestsSignedMdn(Agreement agreement) {
         var mdn = agreement.mdn();

@@ -20,7 +20,10 @@ export default function DocumentMdnPanel({ id }: Readonly<{ id: string }>) {
         message={error.status === 404 ? t("missing") : error.message} />;
     if (!mdn) return <Spin />;
 
-    const yesNo = (value: boolean | null) => value === null ? t("unknown") : t(value ? "yes" : "no");
+    const yesNo = (value: boolean | null) => {
+        if (value === null) return t("unknown");
+        return t(value ? "yes" : "no");
+    };
     const title = mdn.direction === "INBOUND" ? t("emitted") : t("received");
     const processed = /(?:^|;\s*)processed(?:$|\/warning:)/i.test(mdn.disposition);
     return <Space direction="vertical" style={{ width: "100%" }}>

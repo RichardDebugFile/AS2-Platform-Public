@@ -26,6 +26,7 @@ import org.springframework.stereotype.Service;
 public class InboundService {
 
     private static final String PROCESSED = "processed";
+    private static final String ASYNC = "ASYNC";
     private static final String ERROR = "processed/Error: ";
     private static final String PROCESSING_ERROR = "unexpected-processing-error";
     private static final String RECEIVE_FAILED = "DOCUMENT_RECEIVE_FAILED";
@@ -131,11 +132,11 @@ public class InboundService {
             followUp.recordMdn(documentId, agreement, request.messageId(), receipt, "SYNC", null);
             return new Result(body, null, ack);
         }
-        followUp.recordMdn(documentId, agreement, request.messageId(), receipt, "ASYNC", null);
+        followUp.recordMdn(documentId, agreement, request.messageId(), receipt, ASYNC, null);
         Runnable asyncPost = () -> {
             boolean delivered = followUp.postMdn(plan.asyncUrl(), agreement, identity.as2Id(), request.from(),
                     request.messageId(), body);
-            followUp.recordMdn(documentId, agreement, request.messageId(), receipt, "ASYNC", delivered);
+            followUp.recordMdn(documentId, agreement, request.messageId(), receipt, ASYNC, delivered);
         };
         return new Result(null, asyncPost, ack);
     }
@@ -155,7 +156,7 @@ public class InboundService {
     private static URI asyncTarget(Request request, Agreement agreement) {
         var mdn = agreement.mdn();
         var partner = agreement.partner();
-        if (!"ASYNC".equals(mdn == null ? partner.mdnMode() : mdn.deliveryMode())) return null;
+        if (!ASYNC.equals(mdn == null ? partner.mdnMode() : mdn.deliveryMode())) return null;
         URI configured = OutboundService.endpoint(mdn == null ? partner.mdnReceiptUrl() : mdn.asyncMdnUrl());
         if (request.deliveryOption() != null && !configured.equals(OutboundService.endpoint(request.deliveryOption()))) {
             throw new IllegalArgumentException("La URL de acuse no coincide con el acuerdo del socio");

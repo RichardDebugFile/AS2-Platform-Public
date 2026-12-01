@@ -12,8 +12,10 @@ import edi.as2adapter.documents.As2Documents;
 import edi.as2adapter.partner.PartnerCertificates;
 import edi.as2adapter.partner.PartnerDirectory;
 import java.nio.charset.StandardCharsets;
+import java.security.cert.X509Certificate;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -47,6 +49,21 @@ class AsyncMdnController {
         }
         var partner = agreement.partner();
         var signatures = PartnerCertificates.current(partners.certificates(partner.id(), "SIGNATURE"), Instant.now());
+        Mdn mdn = verifiedMdn(type, body, signatures);
+        var original = correlate(partner.as2Name(), mdn);
+        String originalId = mdn.originalMessageId();
+        String raw = "Content-Type: " + type + "\r\n\r\n" + new String(body, StandardCharsets.ISO_8859_1);
+        var result = new SendResult(originalId, 204, original.mic(), mdn, Duration.ZERO, original.micAlgorithm(), raw,
+                true, true, true);
+        String rejection = result.rejection();
+        var receipt = new As2Documents.Receipt(mdn.disposition(), mdn.receivedContentMic(), result.micMatches(), true, raw);
+        var outcome = new As2Documents.Result(rejection == null ? "MDN_RECEIVED" : "MDN_FAILED", rejection, receipt);
+        if (documents.completeAsynchronous(original.id(), outcome)) {
+            recordAudit(partner.as2Name(), originalId, result, rejection);
+        }
+    }
+
+    private static Mdn verifiedMdn(String type, byte[] body, List<X509Certificate> signatures) {
         Mdn mdn;
         try {
             mdn = MdnReader.read(type, body, signatures);
@@ -56,25 +73,28 @@ class AsyncMdnController {
         if (!mdn.signed() || !mdn.signatureValid()) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "El MDN asíncrono requiere firma válida del socio");
         }
+        return mdn;
+    }
+
+    private As2Documents.OriginalDocument correlate(String as2Name, Mdn mdn) {
         String originalId = mdn.originalMessageId();
         if (originalId == null || originalId.isBlank() || originalId.length() > 255
                 || mdn.disposition() == null || mdn.disposition().isBlank()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Falta el Message-ID original o la disposición");
         }
         var original = documents.original(originalId);
-        if (original == null || !"OUTBOUND".equals(original.direction()) || !partner.as2Name().equals(original.partnerAs2Name())) {
+        if (original == null || !"OUTBOUND".equals(original.direction()) || !as2Name.equals(original.partnerAs2Name())) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "El MDN no corresponde a un envío al socio");
         }
-        String raw = "Content-Type: " + type + "\r\n\r\n" + new String(body, StandardCharsets.ISO_8859_1);
-        var result = new SendResult(originalId, 204, original.mic(), mdn, Duration.ZERO, original.micAlgorithm(), raw,
-                true, true, true);
-        String rejection = result.rejection();
-        var receipt = new As2Documents.Receipt(mdn.disposition(), mdn.receivedContentMic(), result.micMatches(), true, raw);
-        if (documents.completeAsynchronous(original.id(),
-                new As2Documents.Result(rejection == null ? "MDN_RECEIVED" : "MDN_FAILED", rejection, receipt))) {
-            String event = rejection == null ? "MDN_RECEIVED" : result.micRejected() ? "MDN_MIC_MISMATCH" : "MDN_REJECTED";
-            audit.publish(new AuditEvent(event, rejection == null ? "SUCCESS" : "FAILURE", partner.as2Name(), originalId,
-                    rejection == null ? "MDN asíncrono verificado" : rejection));
+        return original;
+    }
+
+    private void recordAudit(String partner, String originalId, SendResult result, String rejection) {
+        if (rejection == null) {
+            audit.publish(new AuditEvent("MDN_RECEIVED", "SUCCESS", partner, originalId, "MDN asíncrono verificado"));
+        } else {
+            String event = result.micRejected() ? "MDN_MIC_MISMATCH" : "MDN_REJECTED";
+            audit.publish(new AuditEvent(event, "FAILURE", partner, originalId, rejection));
         }
     }
 }

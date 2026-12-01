@@ -40,6 +40,7 @@ public class DocumentQueryService {
 
     public static final int MAX_PAGE_SIZE = 100;
     private static final String CREATED_AT = "createdAt";
+    private static final String STATUS = "status";
     private static final char LIKE_ESCAPE = '\\';
     static final int STATS_DAYS = 7;
 
@@ -221,7 +222,7 @@ public class DocumentQueryService {
                 addEqual(p, cb, root, "isaControl", text(f.isaControl()));
             }
             addEqual(p, cb, root, "direction", f.direction());
-            addEqual(p, cb, root, "status", f.status());
+            addEqual(p, cb, root, STATUS, f.status());
             addEqual(p, cb, root, "typeCode", text(f.typeCode()));
             if (f.mdn() != null) {
                 var receipts = query.subquery(UUID.class);
@@ -229,8 +230,8 @@ public class DocumentQueryService {
                 receipts.select(mdn.get("documentId")).where(cb.equal(mdn.get("documentId"), root.get("id")));
                 p.add(switch (f.mdn()) {
                     case MISSING -> cb.not(cb.exists(receipts));
-                    case ERROR -> cb.or(cb.equal(root.get("status"), DocumentStatus.MDN_FAILED),
-                            cb.equal(root.get("status"), DocumentStatus.SEND_FAILED));
+                    case ERROR -> cb.or(cb.equal(root.get(STATUS), DocumentStatus.MDN_FAILED),
+                            cb.equal(root.get(STATUS), DocumentStatus.SEND_FAILED));
                     case PRESENT -> cb.exists(receipts);
                 });
             }

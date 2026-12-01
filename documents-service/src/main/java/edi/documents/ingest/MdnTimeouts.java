@@ -7,6 +7,7 @@ import edi.documents.store.DocumentStatus;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -42,23 +43,22 @@ class MdnTimeouts {
     void scan() {
         Instant now = clock.instant();
         for (UUID id : documents.mdnDue(DocumentStatus.MDN_PENDING, now.minus(noticeInterval))) {
-            Check changed = transactions.execute(tx -> check(id, now));
-            if (changed != null) changed.publish(audit);
+            transactions.execute(tx -> check(id, now)).ifPresent(changed -> changed.publish(audit));
         }
     }
 
-    private Check check(UUID id, Instant now) {
+    private Optional<Check> check(UUID id, Instant now) {
         var document = documents.lockById(id).orElse(null);
         if (document == null || document.getStatus() != DocumentStatus.MDN_PENDING
-                || document.getMdnWaitSince() == null) return null;
+                || document.getMdnWaitSince() == null) return Optional.empty();
         Duration age = Duration.between(document.getMdnWaitSince(), now);
         int previous = document.getMdnNoticeCount();
-        int due = (int) Math.clamp(age.dividedBy(noticeInterval), 0, 3);
+        int due = Math.clamp(age.dividedBy(noticeInterval), 0, 3);
         boolean expired = age.compareTo(expiry) >= 0;
-        if (due <= previous && !expired) return null;
+        if (due <= previous && !expired) return Optional.empty();
         document.mdnNotices(due);
         if (expired) document.status(DocumentStatus.MDN_FAILED, EXPIRED);
-        return new Check(document.getPartnerAs2Name(), document.getMessageId(), previous, due, expired);
+        return Optional.of(new Check(document.getPartnerAs2Name(), document.getMessageId(), previous, due, expired));
     }
 
     private record Check(String partner, String id, int previous, int due, boolean expired) {

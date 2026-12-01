@@ -38,7 +38,7 @@ interface FilterForm {
     direction?: Direction;
     type?: string;
     status?: DocumentStatus;
-    mdn?: DocumentFilter["mdn"];
+    mdn?: NonNullable<DocumentFilter["mdn"]>;
     messageId?: string;
     isa?: string;
     range?: [Dayjs | null, Dayjs | null] | null;
