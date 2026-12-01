@@ -180,7 +180,8 @@
     },
     "copy": {
       "COPIED": "Copied to partner",
-      "PENDING": "Copy pending"
+      "PENDING": "Copy pending",
+      "WATCHER_MANAGED": "Managed by automatic sending"
     },
     "columns": {
       "createdAt": "Date",

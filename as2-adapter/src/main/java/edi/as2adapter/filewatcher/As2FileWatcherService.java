@@ -6,8 +6,9 @@ import edi.as2adapter.outbound.OutboundService;
 import edi.as2adapter.partner.PartnerDirectory;
 import java.io.IOException;
 import java.io.InputStream;
-import java.nio.file.Files;
+import java.nio.file.FileSystems;
 import java.nio.file.Path;
+import java.nio.file.PathMatcher;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -66,7 +67,11 @@ class As2FileWatcherService {
         var activeFiles = new java.util.HashSet<Path>();
         for (String partner : partners) {
             try {
-                for (Path file : storage.outgoing(partner)) {
+                var files = storage.outgoing(partner);
+                if (files.isEmpty()) continue;
+                PathMatcher matches = filter(partner);
+                for (Path file : files) {
+                    if (!matches.matches(file.getFileName())) continue;
                     activeFiles.add(file);
                     processCandidate(partner, file, now);
                 }
@@ -158,6 +163,18 @@ class As2FileWatcherService {
         return status;
     }
 
+    private PathMatcher filter(String partner) {
+        var agreement = directory.find(partner);
+        var outgoing = agreement == null ? null : agreement.outgoing();
+        if (outgoing != null && "FILENAME_FILTER".equals(outgoing.sendingMode())) {
+            if (outgoing.filenameFilter() == null || outgoing.filenameFilter().isBlank()) {
+                throw new IllegalArgumentException("El socio requiere un filtro de nombre de archivo");
+            }
+            return FileSystems.getDefault().getPathMatcher("glob:" + outgoing.filenameFilter());
+        }
+        return candidate -> true;
+    }
+
     Set<String> folders() {
         return Arrays.stream(FileWatcherStorage.Folder.values()).map(f -> f.directory)
                 .collect(java.util.stream.Collectors.toUnmodifiableSet());
@@ -166,6 +183,9 @@ class As2FileWatcherService {
     void upload(String partner, String name, InputStream input) throws IOException {
         if (!enabled || !partners.contains(partner)) {
             throw new IllegalArgumentException("El envío automático no está activo para este socio");
+        }
+        if (!filter(partner).matches(Path.of(name))) {
+            throw new IllegalArgumentException("El nombre del archivo no coincide con el filtro del socio");
         }
         byte[] content = storage.read(input);
         if (!hasIsa(content) || !documents.validWatched(content)) throw new IllegalArgumentException(INVALID_X12);

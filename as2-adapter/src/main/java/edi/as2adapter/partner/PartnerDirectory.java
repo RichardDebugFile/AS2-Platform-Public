@@ -74,7 +74,8 @@ public class PartnerDirectory {
         }
     }
 
-    public record Outgoing(String signingAlgorithm, String encryptionAlgorithm, String mimeType, boolean compression) {}
+    public record Outgoing(String signingAlgorithm, String encryptionAlgorithm, String mimeType, boolean compression,
+                           String sendingMode, String filenameFilter) {}
 
     public record Receipt(String receiptType, String deliveryMode, String asyncMdnUrl) {}
 

@@ -71,7 +71,7 @@ public class DocumentWriter {
     }
 
     @Transactional
-    public Stored create(IngestCommand c, String user) {
+    public Stored create(IngestCommand c, String user, PartnerCopyStatus copyStatus) {
         String partner = SafeNames.folder(c.partner());
         if (c.direction() == null) {
             throw new IllegalArgumentException("Falta la direccion (INBOUND u OUTBOUND)");
@@ -100,6 +100,7 @@ public class DocumentWriter {
         Instant now = clock.instant();
 
         Document d = new Document(UUID.randomUUID(), partner, c.direction(), messageId, now);
+        d.partnerCopy(null, copyStatus, now);
         d.describe(x12.typeCode(), x12.version(), x12.interchangeControl(), x12.groupControl(),
                 x12.transactionControl());
         d.transport(c.as2From(), c.as2To(), c.mic(), c.micAlgorithm(), c.signingAlgorithm(), c.encryptionAlgorithm());
@@ -124,6 +125,7 @@ public class DocumentWriter {
     @Transactional
     public Document copyToPartner(UUID id) {
         Document d = find(id);
+        if (d.getPartnerCopyStatus() == PartnerCopyStatus.WATCHER_MANAGED) return d;
         byte[] content = readContent(d);
         boolean valid = d.getStatus() != DocumentStatus.VALIDATION_FAILED;
         String fileName = Path.of(d.getFilePath()).getFileName().toString();

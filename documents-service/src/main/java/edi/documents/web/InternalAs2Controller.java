@@ -55,7 +55,7 @@ public class InternalAs2Controller {
                 headers.getFirst("AS2-From"), headers.getFirst("AS2-To"), headers.getFirst("X-MIC"),
                 headers.getFirst("X-MIC-Algorithm"), headers.getFirst("X-Signing-Algorithm"),
                 headers.getFirst("X-Encryption-Algorithm"), null);
-        var stored = ingest.ingest(command, false);
+        var stored = ingest.ingestWatched(command);
         return new DocumentController.IngestResponse(stored.outcome(), DocumentView.of(stored.document()));
     }
 

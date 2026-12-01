@@ -239,6 +239,31 @@ class DocumentRepositoryApiIntegrationTest {
     }
 
     @Test
+    void elFileWatcherValidaYRegistraSinCopiarAntesDelMdn() throws Exception {
+        byte[] envelope = Samples.po850().getBytes(StandardCharsets.ISO_8859_1);
+        var valid = mvc.perform(post("/internal/as2/filewatcher/validate")
+                .contentType(MediaType.APPLICATION_OCTET_STREAM).content(envelope)).andExpect(status().isOk());
+        assertThat(valid.andReturn().getResponse().getContentAsString()).isEqualTo("true");
+        var invalid = mvc.perform(post("/internal/as2/filewatcher/validate")
+                .contentType(MediaType.APPLICATION_OCTET_STREAM).content("ISA*incompleto")).andExpect(status().isOk());
+        assertThat(invalid.andReturn().getResponse().getContentAsString()).isEqualTo("false");
+
+        var watched = mvc.perform(post("/internal/as2/filewatcher/ingest").param("partner", "SOCIO-D")
+                .header("Message-ID", "<watcher-pendiente@example.com>")
+                .contentType(MediaType.APPLICATION_OCTET_STREAM).content(envelope))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.document.status").value("CREATED"))
+                .andExpect(jsonPath("$.document.typeCode").value("850"))
+                .andExpect(jsonPath("$.document.partnerCopyStatus").value("WATCHER_MANAGED"));
+        String id = body(watched).path("document").path("id").asString();
+        recovery.recover();
+        mvc.perform(get("/api/documents/{id}/storage-status", id))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.partnerCopy").value(false))
+                .andExpect(jsonPath("$.partnerCopyStatus").value("WATCHER_MANAGED"));
+    }
+
+    @Test
     void ingestaDeUnDocumentoDeEntrada() throws Exception {
         JsonNode doc = body(ingest("SOCIO-A", Direction.INBOUND, "<M1@example.com>", Samples.po850())
                 .andExpect(status().isCreated())

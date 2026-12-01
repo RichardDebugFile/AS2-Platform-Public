@@ -32,19 +32,23 @@ public class DocumentIngestService {
     }
 
     public IngestResult ingest(IngestCommand command) {
-        return ingest(command, true);
+        return ingest(command, PartnerCopyStatus.PENDING);
     }
 
-    public IngestResult ingest(IngestCommand command, boolean copyToFolder) {
+    public IngestResult ingestWatched(IngestCommand command) {
+        return ingest(command, PartnerCopyStatus.WATCHER_MANAGED);
+    }
+
+    private IngestResult ingest(IngestCommand command, PartnerCopyStatus initialCopyStatus) {
         String user = RequestIdentity.currentUser();
-        DocumentWriter.Stored stored = store(command, user);
+        DocumentWriter.Stored stored = store(command, user, initialCopyStatus);
         Document d = stored.document();
         if (stored.outcome() == IngestOutcome.DUPLICATE) {
             audit.publish(new AuditEvent("DOCUMENT_DUPLICATE", true, user, d.getPartnerAs2Name(), d.getMessageId(),
                     "Reintento con un Message-ID ya registrado: se devuelve el documento existente " + d.getTypeCode()));
             return new IngestResult(d, IngestOutcome.DUPLICATE);
         }
-        if (copyToFolder) d = writer.copyToPartner(d.getId());
+        if (initialCopyStatus == PartnerCopyStatus.PENDING) d = writer.copyToPartner(d.getId());
         boolean valid = d.getStatus() != DocumentStatus.VALIDATION_FAILED;
         String event = d.getDirection() == Direction.INBOUND ? "DOCUMENT_RECEIVED" : "DOCUMENT_CREATED";
         String detail = "Documento " + d.getTypeCode() + " " + d.getVersion() + " guardado (ISA " + d.getIsaControl()
@@ -57,9 +61,9 @@ public class DocumentIngestService {
         return new IngestResult(d, IngestOutcome.CREATED);
     }
 
-    private DocumentWriter.Stored store(IngestCommand command, String user) {
+    private DocumentWriter.Stored store(IngestCommand command, String user, PartnerCopyStatus copyStatus) {
         try {
-            return writer.create(command, user);
+            return writer.create(command, user, copyStatus);
         } catch (DataIntegrityViolationException e) {
             String originalId = command.messageId();
             if (originalId == null || originalId.isBlank()) throw e;

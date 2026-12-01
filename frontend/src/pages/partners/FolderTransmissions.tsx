@@ -39,7 +39,9 @@ export default function FolderTransmissions({ partner, canEdit }: Readonly<Props
 
     useEffect(() => {
         const controller = new AbortController();
-        void reload(controller.signal);
+        void Promise.resolve().then(() => {
+            if (!controller.signal.aborted) return reload(controller.signal);
+        });
         return () => controller.abort();
     }, [reload]);
 

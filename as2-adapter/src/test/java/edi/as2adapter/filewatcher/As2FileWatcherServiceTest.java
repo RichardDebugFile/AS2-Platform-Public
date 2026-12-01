@@ -97,6 +97,20 @@ class As2FileWatcherServiceTest {
     }
 
     @Test
+    void respetaElFiltroDeNombreDelAcuerdo() throws Exception {
+        var outgoing = new PartnerDirectory.Outgoing(null, null, null, false, "FILENAME_FILTER", "aviso-*.edi");
+        when(directory.find(PARTNER)).thenReturn(new PartnerDirectory.Agreement(null, outgoing, null));
+        var skipped = put("invoice.edi", "ISA*documento-completo");
+        put("aviso-1.edi", "ISA*documento-completo");
+        when(outbound.sendWatched(eq(PARTNER), any(), eq("aviso-1.edi"))).thenReturn(outcome("MDN_RECEIVED", ACCEPTED, null));
+        poll(0);
+        poll(10);
+        verify(outbound, times(1)).sendWatched(anyString(), any(), anyString());
+        assertThat(skipped).exists();
+        assertThat(files("Archive")).hasSize(1);
+    }
+
+    @Test
     void validaLaSubidaAntesDePublicarlaEnLaCarpetaDelSocio() throws Exception {
         poll(0);
         when(documents.validWatched(any())).thenReturn(true);

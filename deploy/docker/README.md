@@ -6,11 +6,15 @@ La plataforma corre en contenedores con Docker Compose. Se valida primero en loc
 ### Envío automático desde carpetas (HU-19)
 
 El adaptador sondea `Outgoing` cada 10 s y espera 5 s sin cambios antes de reservar un archivo.
-En modo dinámico, renueva cada 60 s los socios habilitados y con carpeta disponible. Pide un MDN
+En modo dinámico, renueva cada 60 s los socios habilitados y con carpeta disponible. El modo
+por filtro usa un patrón de nombre como `*.edi`. Pide un MDN
 síncrono firmado con MIC coincidente. Solo archiva envíos con disposición `processed`; los demás
 quedan en `Error` junto con un archivo `.error.txt` con fecha y motivo. Si el proceso se interrumpe
 durante un envío, el archivo reservado aparece en Outgoing para que el operador compruebe el
 resultado en el repositorio antes de reintentar.
+
+La migración V5 identifica las copias gestionadas por el FileWatcher. El recuperador del repositorio
+omite esos documentos para que solo se muevan después de evaluar el MDN.
 
 | Variable | Valor predeterminado |
 |---|---|
