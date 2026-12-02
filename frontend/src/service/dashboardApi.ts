@@ -1,4 +1,4 @@
-import { dataService } from "./dataService";
+import { dataService, resolveHost } from "./dataService";
 import type { Direction } from "./documentsApi";
 
 /** Trafico de un socio en el rango del tablero. */
@@ -35,6 +35,9 @@ export interface Dashboard {
     byDirection: Record<string, number>;
     byPartner: PartnerTraffic[];
     byDay: DayTraffic[];
+    byType?: Record<string, number>;
+    mdnRate?: number | null;
+    recentErrors?: { id: string; partner: string; type: string; status: string; createdAt: string }[];
 }
 
 export interface DashboardFilter {
@@ -60,6 +63,15 @@ export interface SystemStatus {
     services: ServiceStatus[];
 }
 
+export interface DashboardOverview {
+    documents: Dashboard | null;
+    directory: {
+        partners?: string[];
+        expiring?: { partner: string; usage: string; validTo: string; daysRemaining: number }[];
+    };
+    unavailable: ("documents" | "partners")[];
+}
+
 /** Parametros del tablero sin los vacios. */
 export function dashboardParams(filter: DashboardFilter): string {
     const p = new URLSearchParams();
@@ -74,6 +86,13 @@ export const dashboardApi = {
         const q = dashboardParams(filter);
         return dataService.get<Dashboard>(`/documents/dashboard${q ? `?${q}` : ""}`);
     },
+    overview: (filter: DashboardFilter = {}) => {
+        const q = dashboardParams(filter);
+        const route = q ? `/dashboard?${q}` : "/dashboard";
+        return dataService.get<DashboardOverview>(route);
+    },
+    report: (filter: DashboardFilter = {}) =>
+        `${resolveHost("/documents/report.csv") ?? ""}/documents/report.csv?${dashboardParams(filter)}`,
     /** Salud de cada servicio, consultada por el gateway. */
     systemStatus: () => dataService.get<SystemStatus>("/system/status"),
 };

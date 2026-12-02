@@ -4,6 +4,7 @@ import edi.documents.store.Direction;
 import edi.documents.store.DocumentRepository.DashboardRow;
 import edi.documents.store.DocumentStatus;
 import java.time.LocalDate;
+import java.time.Instant;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -13,6 +14,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.UUID;
 
 /**
  * Cifras del tablero de Inicio (HU-20, adelanto AS2-99) para un rango de fechas: totales por resultado,
@@ -29,7 +31,8 @@ import java.util.TreeMap;
  */
 public record Dashboard(LocalDate from, LocalDate to, long total, long ok, long failed, long inProgress,
         long duplicates, Double successRate, Map<String, Long> byStatus, Map<String, Long> byDirection,
-        List<PartnerTraffic> byPartner, List<DayTraffic> byDay) {
+        List<PartnerTraffic> byPartner, List<DayTraffic> byDay, Map<String, Long> byType,
+        List<RecentError> recentErrors, Double mdnRate) {
 
     /** Resultado de un documento segun su estado. */
     public enum Outcome { OK, FAILED, IN_PROGRESS, DUPLICATE }
@@ -54,6 +57,8 @@ public record Dashboard(LocalDate from, LocalDate to, long total, long ok, long 
     public record DayTraffic(LocalDate day, long ok, long failed, long other, long total) {
     }
 
+    public record RecentError(UUID id, String partner, String type, DocumentStatus status, Instant createdAt) {}
+
     private static int dayColumn(Outcome o) {
         return switch (o) {
             case OK -> 0;
@@ -66,6 +71,7 @@ public record Dashboard(LocalDate from, LocalDate to, long total, long ok, long 
     static Dashboard of(LocalDate from, LocalDate to, List<DashboardRow> rows, ZoneId zone) {
         Map<String, Long> byStatus = new LinkedHashMap<>();
         Map<String, Long> byDirection = new LinkedHashMap<>();
+        Map<String, Long> byType = new TreeMap<>();
         Map<String, long[]> partners = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
         Map<LocalDate, long[]> days = new TreeMap<>();
         for (LocalDate d = from; !d.isAfter(to); d = d.plusDays(1)) {
@@ -77,6 +83,7 @@ public record Dashboard(LocalDate from, LocalDate to, long total, long ok, long 
             totals[o.ordinal()]++;
             byStatus.merge(r.getStatus().name(), 1L, Long::sum);
             byDirection.merge(r.getDirection().name(), 1L, Long::sum);
+            byType.merge(r.getTypeCode(), 1L, Long::sum);
             long[] p = partners.computeIfAbsent(r.getPartnerAs2Name(), k -> new long[4]);
             p[r.getDirection() == Direction.INBOUND ? 0 : 1]++;
             if (o == Outcome.OK) p[2]++;
@@ -92,7 +99,14 @@ public record Dashboard(LocalDate from, LocalDate to, long total, long ok, long 
         long ok = totals[Outcome.OK.ordinal()];
         long failed = totals[Outcome.FAILED.ordinal()];
         Double rate = ok + failed == 0 ? null : Math.round(1000.0 * ok / (ok + failed)) / 10.0;
+        long mdnOk = byStatus.getOrDefault(DocumentStatus.MDN_RECEIVED.name(), 0L);
+        long mdnFailed = byStatus.getOrDefault(DocumentStatus.MDN_FAILED.name(), 0L);
+        Double mdnRate = mdnOk + mdnFailed == 0 ? null : Math.round(1000.0 * mdnOk / (mdnOk + mdnFailed)) / 10.0;
+        List<RecentError> errors = rows.stream().filter(r -> outcome(r.getStatus()) == Outcome.FAILED)
+                .sorted(Comparator.comparing(DashboardRow::getCreatedAt).reversed()).limit(8)
+                .map(r -> new RecentError(r.getId(), r.getPartnerAs2Name(), r.getTypeCode(), r.getStatus(), r.getCreatedAt()))
+                .toList();
         return new Dashboard(from, to, rows.size(), ok, failed, totals[Outcome.IN_PROGRESS.ordinal()],
-                totals[Outcome.DUPLICATE.ordinal()], rate, byStatus, byDirection, byPartner, byDay);
+                totals[Outcome.DUPLICATE.ordinal()], rate, byStatus, byDirection, byPartner, byDay, byType, errors, mdnRate);
     }
 }
