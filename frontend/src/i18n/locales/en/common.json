@@ -64,6 +64,22 @@
     "en": "English"
   },
   "home": {
+    "partial": "Partial data. Unavailable sources ({{sources}}).",
+    "sources": { "documents": "Documents", "partners": "Partners and certificates" },
+    "report": {
+      "title": "Period report",
+      "download": "Download CSV",
+      "results": "Received {{inbound}} · Sent {{outbound}} · Successful MDNs {{rate}}",
+      "noRate": "no evaluated receipts",
+      "errors": "Recent errors"
+    },
+    "expiring": {
+      "title": "Certificates expiring within 30 days",
+      "item": "{{partner}} · {{usage}} · {{daysRemaining}} days left",
+      "empty": "No certificates are due to expire",
+      "unavailable": "Certificate expiration data is unavailable"
+    },
+    "flow": { "up": "Flow operational", "down": "Flow degraded", "unknown": "Flow status unavailable" },
     "welcome": "Hello, {{name}}",
     "intro": "Summary of operations in the selected range.",
     "role": "Role: {{roles}}",

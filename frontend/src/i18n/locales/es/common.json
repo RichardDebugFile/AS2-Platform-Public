@@ -64,6 +64,22 @@
     "en": "English"
   },
   "home": {
+    "partial": "Datos parciales. Fuentes sin respuesta ({{sources}}).",
+    "sources": { "documents": "Documentos", "partners": "Socios y certificados" },
+    "report": {
+      "title": "Reporte del periodo",
+      "download": "Descargar CSV",
+      "results": "Recibidos {{inbound}} · Enviados {{outbound}} · MDN correctos {{rate}}",
+      "noRate": "sin acuses evaluados",
+      "errors": "Errores recientes"
+    },
+    "expiring": {
+      "title": "Certificados que caducan en 30 días",
+      "item": "{{partner}} · {{usage}} · quedan {{daysRemaining}} días",
+      "empty": "No hay certificados próximos a caducar",
+      "unavailable": "No se pudo consultar el vencimiento de certificados"
+    },
+    "flow": { "up": "Flujo operativo", "down": "Flujo degradado", "unknown": "Sin estado del flujo" },
     "welcome": "Hola, {{name}}",
     "intro": "Resumen de la operación en el rango elegido.",
     "role": "Rol: {{roles}}",

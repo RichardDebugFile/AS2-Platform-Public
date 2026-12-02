@@ -239,6 +239,21 @@ class DocumentRepositoryApiIntegrationTest {
     }
 
     @Test
+    void exportaElPeriodoDeUnSoloSocioConBomYNeutralizaFormulas() throws Exception {
+        var selected = body(ingest("SOCIO-C", Direction.OUTBOUND, "=formula", Samples.po850())
+                .andExpect(status().isCreated())).path("document");
+        ingest("SOCIO-D", Direction.OUTBOUND, "<REPORTE-OTRO@example.com>", Samples.po850())
+                .andExpect(status().isCreated());
+        String day = Instant.parse(selected.path("createdAt").asString()).atZone(ZONE).toLocalDate().toString();
+        byte[] csv = mvc.perform(get("/api/documents/report.csv").param("from", day).param("to", day).param("partner", "socio-c"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Content-Disposition", "attachment; filename=\"documentos-edi.csv\""))
+                .andReturn().getResponse().getContentAsByteArray();
+        assertThat(new String(csv, StandardCharsets.UTF_8)).startsWith("\uFEFFfecha_utc,socio")
+                .contains("SOCIO-C,OUTBOUND,850,CREATED,'=formula,000000123").doesNotContain("REPORTE-OTRO");
+    }
+
+    @Test
     void ingestaDeUnDocumentoDeEntrada() throws Exception {
         JsonNode doc = body(ingest("SOCIO-A", Direction.INBOUND, "<M1@example.com>", Samples.po850())
                 .andExpect(status().isCreated())

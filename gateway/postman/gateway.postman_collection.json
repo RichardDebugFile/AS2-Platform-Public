@@ -299,6 +299,25 @@
       ]
     },
     {
+      "name": "Tablero operativo",
+      "request": { "method": "GET", "url": "{{host}}/api/dashboard" },
+      "event": [{
+        "listen": "test",
+        "script": {
+          "type": "text/javascript",
+          "exec": [
+            "pm.test('Tablero agregado con fuentes disponibles', () => {",
+            "  pm.response.to.have.status(200);",
+            "  const dashboard = pm.response.json();",
+            "  pm.expect(dashboard.unavailable).to.deep.equal([]);",
+            "  pm.expect(dashboard.documents.total).to.be.a('number');",
+            "  pm.expect(dashboard.directory.expiring).to.be.an('array');",
+            "});"
+          ]
+        }
+      }]
+    },
+    {
       "name": "Protección CSRF",
       "item": [
         {
