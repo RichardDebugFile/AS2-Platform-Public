@@ -3,6 +3,11 @@
 La plataforma corre en contenedores con Docker Compose. Se valida primero en local y el mismo
 `docker-compose.yml` se usa luego en el servidor.
 
+El tablero (HU-20) usa `GET /api/dashboard`. El gateway agrega documentos y directorio de socios
+con un tiempo máximo de ocho segundos por fuente (`gateway.dashboard.timeout-ms`). Si una fuente
+falla, la respuesta incluye `unavailable` con su nombre. `GET /api/documents/report.csv` exporta
+el rango y socio seleccionados como CSV UTF-8 con BOM.
+
 ### Envío automático desde carpetas (HU-19)
 
 El adaptador sondea `Outgoing` cada 10 s y espera 5 s sin cambios antes de reservar un archivo.

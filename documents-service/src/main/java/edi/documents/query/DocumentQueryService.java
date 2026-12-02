@@ -181,6 +181,21 @@ public class DocumentQueryService {
      * un rango invertido o de mas de un año se rechaza.
      */
     public Dashboard dashboard(LocalDate from, LocalDate to, Direction direction, String partner) {
+        Filter f = dashboardFilter(from, to, direction, partner);
+        List<DashboardRow> rows = documents.findBy(spec(f, false), q -> q.as(DashboardRow.class).all());
+        return Dashboard.of(f.from(), f.to(), rows, zone);
+    }
+
+    public String report(LocalDate from, LocalDate to, Direction direction, String partner) {
+        Filter filters = dashboardFilter(from, to, direction, partner);
+        int maximumRows = 50_000;
+        var rows = documents.findBy(spec(filters, false), q -> q.sortBy(Sort.by(CREATED_AT, "id"))
+                .limit(maximumRows + 1).all());
+        if (rows.size() > maximumRows) throw new IllegalArgumentException("Acorte el periodo para exportar hasta 50 000 documentos");
+        return DocumentReportCsv.write(rows);
+    }
+
+    private Filter dashboardFilter(LocalDate from, LocalDate to, Direction direction, String partner) {
         LocalDate last = to != null ? to : LocalDate.now(clock.withZone(zone));
         LocalDate first = from != null ? from : last.minusDays(STATS_DAYS - 1L);
         if (first.isAfter(last)) {
@@ -189,9 +204,7 @@ public class DocumentQueryService {
         if (first.plusDays(DASHBOARD_MAX_DAYS).isBefore(last)) {
             throw new IllegalArgumentException("El rango no puede superar " + DASHBOARD_MAX_DAYS + " dias");
         }
-        Filter f = new Filter(partner, direction, null, null, first, last, null, null);
-        List<DashboardRow> rows = documents.findBy(spec(f, false), q -> q.as(DashboardRow.class).all());
-        return Dashboard.of(first, last, rows, zone);
+        return new Filter(partner, direction, null, null, first, last, null, null);
     }
 
     private static Map<String, Long> counts(List<Object[]> rows) {

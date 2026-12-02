@@ -93,6 +93,16 @@ public class DocumentController {
         return query.recent(limit);
     }
 
+    @GetMapping("/report.csv")
+    public ResponseEntity<String> report(
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            @RequestParam(required = false) Direction direction, @RequestParam(required = false) String partner) {
+        return ResponseEntity.ok().contentType(new MediaType("text", "csv", StandardCharsets.UTF_8))
+                .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment().filename("documentos-edi.csv").build().toString())
+                .body(query.report(from, to, direction, partner));
+    }
+
     @GetMapping("/stats")
     public Stats stats() {
         return query.stats();

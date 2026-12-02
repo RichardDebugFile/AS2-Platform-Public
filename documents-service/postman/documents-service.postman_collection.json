@@ -1092,6 +1092,23 @@
       ]
     },
     {
+      "name": "Exportación del reporte de documentos",
+      "request": { "method": "GET", "url": "{{host}}/api/documents/report.csv" },
+      "event": [{
+        "listen": "test",
+        "script": {
+          "type": "text/javascript",
+          "exec": [
+            "pm.test('Descarga CSV con encabezado del reporte', () => {",
+            "  pm.response.to.have.status(200);",
+            "  pm.expect(pm.response.headers.get('Content-Disposition')).to.include('documentos-edi.csv');",
+            "  pm.expect(pm.response.text()).to.include('fecha_utc,socio,direccion');",
+            "});"
+          ]
+        }
+      }]
+    },
+    {
       "name": "Permisos (AUDITOR)",
       "item": [
         {
