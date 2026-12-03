@@ -6,6 +6,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -90,7 +91,7 @@ class DocumentRepositoryApiIntegrationTest {
     @BeforeAll
     static void partners() throws Exception {
         for (String p : List.of("SOCIO-A", "SOCIO-C", "SOCIO-D")) {
-            for (String sub : List.of("Incoming", "Archive", "Error")) {
+            for (String sub : List.of("Incoming", "Archive", "Error", "MDN")) {
                 Files.createDirectories(disk.resolve("as2_data/partners").resolve(p).resolve(sub));
             }
         }
@@ -125,6 +126,54 @@ class DocumentRepositoryApiIntegrationTest {
                 .andExpect(jsonPath("$.signatureValid").value(true));
         assertThat(disk.resolve("as2_data/mdn").resolve(id + ".mdn")).exists()
                 .hasContent("Content-Type: multipart/signed");
+    }
+
+    @Test
+    void vinculaUnMdnAsincronoAlEnvioPendienteYLoClasificaComoErrorUnaSolaVez() throws Exception {
+        String id = body(ingest("SOCIO-C", Direction.OUTBOUND, "<ASINCRONO-MDN@example.com>", Samples.po850())
+                .andExpect(status().isCreated())).path("document").path("id").asString();
+        String result = """
+                {"status":"MDN_FAILED","detail":"MIC distinto","receipt":
+                 {"disposition":"automatic-action/MDN-sent-automatically; processed",
+                  "micMatches":false,"signatureValid":true,"rawMdn":"MDN firmado"}}
+                """;
+        var callback = put("/internal/as2/documents/{id}/async-mdn", id).contentType(MediaType.APPLICATION_JSON);
+        mvc.perform(callback.content(result)).andExpect(status().isOk()).andExpect(content().string("false"));
+        mvc.perform(put("/internal/as2/documents/{id}/result", id).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"status\":\"MDN_PENDING\"}")).andExpect(status().isNoContent());
+        mvc.perform(get("/api/documents/search").param("messageId", "ASINCRONO-MDN").param("mdn", "MISSING"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(1));
+        mvc.perform(callback.content(result)).andExpect(status().isOk()).andExpect(content().string("true"));
+        mvc.perform(callback.content(result)).andExpect(status().isOk()).andExpect(content().string("false"));
+        mvc.perform(get("/api/documents/search").param("messageId", "ASINCRONO-MDN").param("mdn", "ERROR"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(1));
+        mvc.perform(get("/api/documents/{id}/mdn", id)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.deliveryMode").value("ASYNC")).andExpect(jsonPath("$.micMatches").value(false));
+        mvc.perform(get("/api/documents/{id}/mdn/content", id)).andExpect(status().isOk())
+                .andExpect(header().string("Content-Disposition", "attachment; filename=\"" + id + ".mdn\""));
+    }
+
+    @Test
+    void conservaElAcuseEmitidoYActualizaSuEntregaSinSobrescribirElArchivo() throws Exception {
+        String id = body(ingest("SOCIO-D", Direction.INBOUND, "<EMITIDO-MDN@example.com>", Samples.po850())
+                .andExpect(status().isCreated())).path("document").path("id").asString();
+        String result = """
+                {"mode":"ASYNC","receipt":{"disposition":"processed","receivedMic":"QUJD","rawMdn":"MDN emitido"}}
+                """;
+        var emitted = put("/internal/as2/documents/{id}/emitted-mdn", id).contentType(MediaType.APPLICATION_JSON);
+        mvc.perform(emitted.content(result)).andExpect(status().isNoContent());
+        mvc.perform(emitted.content("{\"mode\":\"ASYNC\",\"succeeded\":true}")).andExpect(status().isNoContent());
+        mvc.perform(get("/api/documents/{id}/mdn", id)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.deliverySucceeded").value(true)).andExpect(jsonPath("$.direction").value("INBOUND"));
+        mvc.perform(get("/api/documents/{id}/mdn/content", id)).andExpect(status().isOk())
+                .andExpect(content().bytes("MDN emitido".getBytes(StandardCharsets.ISO_8859_1)));
+        assertThat(disk.resolve("as2_data/partners/SOCIO-D/MDN").resolve(id + ".mdn")).hasContent("MDN emitido");
+        mvc.perform(get("/api/documents/search").param("messageId", "EMITIDO-MDN").param("mdn", "PRESENT"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(1));
+        mvc.perform(get("/api/documents/mdns/recent")).andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.documentId == '" + id + "')]").isNotEmpty());
+        mvc.perform(get("/api/documents/mdns/stats")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.SOCIO-D.processed").value(1));
     }
 
     @Test

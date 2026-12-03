@@ -15,6 +15,8 @@ public record SendResult(String messageId, int httpStatus, String mic, Mdn mdn, 
                          String micAlgorithm, String rawMdn, boolean requestMdn, boolean requireSignature,
                          boolean requireMic) {
 
+    private static final String MIC_REJECTION = "El MIC devuelto por el socio no coincide";
+
     /** El socio acepto, firmo el MDN con su clave y recibio exactamente lo que se envio. */
     public boolean delivered() {
         return rejection() == null;
@@ -36,6 +38,10 @@ public record SendResult(String messageId, int httpStatus, String mic, Mdn mdn, 
             return "La firma del MDN no corresponde a un certificado de firma del socio";
         }
         if (!mdn.processed()) return "El socio rechazó el documento: " + mdn.disposition();
-        return requireMic && !micMatches() ? "El MIC devuelto por el socio no coincide" : null;
+        return requireMic && !micMatches() ? MIC_REJECTION : null;
+    }
+
+    public boolean micRejected() {
+        return MIC_REJECTION.equals(rejection());
     }
 }

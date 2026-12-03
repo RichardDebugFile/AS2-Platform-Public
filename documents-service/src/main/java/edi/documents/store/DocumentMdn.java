@@ -34,6 +34,12 @@ public class DocumentMdn {
     @Column(name = "received_at", nullable = false)
     private Instant receivedAt;
 
+    @Column(name = "delivery_mode", length = 10)
+    private String deliveryMode;
+
+    @Column(name = "delivery_succeeded")
+    private Boolean deliverySucceeded;
+
     protected DocumentMdn() {
     }
 
@@ -74,5 +80,18 @@ public class DocumentMdn {
 
     public Instant getReceivedAt() {
         return receivedAt;
+    }
+
+    public String getDeliveryMode() {
+        return deliveryMode;
+    }
+
+    public Boolean getDeliverySucceeded() {
+        return deliverySucceeded;
+    }
+
+    public void delivery(String mode, Boolean succeeded) {
+        deliveryMode = mode;
+        deliverySucceeded = succeeded;
     }
 }

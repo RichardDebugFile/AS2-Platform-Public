@@ -95,6 +95,12 @@ public class Document {
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
+    @Column(name = "mdn_wait_since")
+    private Instant mdnWaitSince;
+
+    @Column(name = "mdn_notice_count", nullable = false)
+    private int mdnNoticeCount;
+
     protected Document() {
     }
 
@@ -210,6 +216,23 @@ public class Document {
 
     public Instant getUpdatedAt() {
         return updatedAt;
+    }
+
+    public Instant getMdnWaitSince() {
+        return mdnWaitSince;
+    }
+
+    public int getMdnNoticeCount() {
+        return mdnNoticeCount;
+    }
+
+    public void waitForMdn(Instant since) {
+        mdnWaitSince = since;
+        mdnNoticeCount = 0;
+    }
+
+    public void mdnNotices(int count) {
+        mdnNoticeCount = count;
     }
 
     /** Lo que se lee del documento X12 (HU-12). */

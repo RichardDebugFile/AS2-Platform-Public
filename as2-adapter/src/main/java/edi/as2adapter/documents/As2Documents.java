@@ -52,6 +52,37 @@ public class As2Documents {
         }
     }
 
+    public OriginalDocument original(String messageId) {
+        try {
+            return http.get().uri("/api/documents/by-message-id?messageId={id}", messageId)
+                    .retrieve().body(OriginalDocument.class);
+        } catch (RestClientResponseException e) {
+            if (e.getStatusCode().value() == 404) return null;
+            throw new As2Exception("No se pudo consultar el envío del MDN", e);
+        } catch (RestClientException e) {
+            throw new As2Exception("No se pudo consultar el envío del MDN", e);
+        }
+    }
+
+    public boolean completeAsynchronous(UUID id, Result result) {
+        try {
+            return Boolean.TRUE.equals(http.put().uri("/internal/as2/documents/{id}/async-mdn", id)
+                    .contentType(MediaType.APPLICATION_JSON).body(result).retrieve().body(Boolean.class));
+        } catch (RestClientException e) {
+            throw new As2Exception("No se pudo guardar el MDN asíncrono", e);
+        }
+    }
+
+    public void recordEmitted(UUID id, Receipt receipt, String mode, Boolean succeeded) {
+        try {
+            http.put().uri("/internal/as2/documents/{id}/emitted-mdn", id)
+                    .contentType(MediaType.APPLICATION_JSON).body(new Emitted(receipt, mode, succeeded))
+                    .retrieve().toBodilessEntity();
+        } catch (RestClientException e) {
+            throw new As2Exception("No se pudo registrar el MDN emitido", e);
+        }
+    }
+
     public byte[] acknowledgment(byte[] original) {
         try {
             return http.post().uri("/internal/as2/ack997")
@@ -83,4 +114,8 @@ public class As2Documents {
                           String rawMdn) {}
 
     public record Result(String status, String detail, Receipt receipt) {}
+
+    public record OriginalDocument(UUID id, String partnerAs2Name, String direction, String mic, String micAlgorithm) {}
+
+    private record Emitted(Receipt receipt, String mode, Boolean succeeded) {}
 }

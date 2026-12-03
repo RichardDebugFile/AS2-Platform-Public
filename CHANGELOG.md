@@ -6,6 +6,9 @@ Qué cambia en cada versión y para qué sirve. Escrito para quien administra o 
 
 ## Sin publicar
 
+- Gestión de MDN emitidos y recibidos desde el detalle del documento, con descarga del acuse,
+  validación del MIC, registro de la recepción asíncrona y avisos por acuses pendientes.
+
 - Tablero de los últimos 30 días con certificados próximos a vencer, datos parciales y reporte CSV
   por rango y socio. La cabecera muestra la salud del flujo AS2.
 

@@ -46,13 +46,10 @@ class GatewayRoutesTest {
     }
 
     @Test
-    void elCallbackMdnSeReescribeHaciaDocuments() {
+    void elCallbackMdnLlegaAlAdaptadorParaVerificarLaFirma() {
         RouteDefinition mdn = rutas().get("mdn-callback");
-        assertThat(mdn.getUri()).hasPort(8084);
-        assertThat(mdn.getFilters()).anySatisfy(f -> {
-            assertThat(f.getName()).isEqualTo("SetPath");
-            assertThat(f.getArgs().values()).contains("/internal/as2/mdn");
-        });
+        assertThat(mdn.getUri()).hasPort(8085);
+        assertThat(paths(mdn)).contains("/internal/as2/mdn-callback");
     }
 
     /**

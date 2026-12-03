@@ -429,6 +429,13 @@
       "name": "Repositorio",
       "item": [
         {
+          "name": "Buscar documentos con MDN",
+          "event": [
+            { "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('página de documentos con acuse', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().content).to.be.an('array'); });"] } }
+          ],
+          "request": { "method": "GET", "url": "{{host}}/api/documents/search?mdn=PRESENT" }
+        },
+        {
           "name": "Registrar 850 entrante",
           "request": {
             "method": "POST",

@@ -83,8 +83,9 @@ public class DocumentController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
             @RequestParam(required = false) String messageId, @RequestParam(required = false) String isa,
+            @RequestParam(required = false) edi.documents.query.DocumentQueryService.MdnFilter mdn,
             @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {
-        return query.search(new Filter(partner, direction, type, status, from, to, messageId, isa), page, size);
+        return query.search(new Filter(partner, direction, type, status, from, to, messageId, isa, mdn), page, size);
     }
 
     @GetMapping("/recent")
@@ -147,6 +148,23 @@ public class DocumentController {
     @GetMapping("/{id}/mdn")
     public MdnView mdn(@PathVariable UUID id) {
         return query.mdn(id);
+    }
+
+    @GetMapping("/mdns/recent")
+    public List<MdnView> recentMdns(@RequestParam(defaultValue = "10") int limit) {
+        return query.recentMdns(limit);
+    }
+
+    @GetMapping("/mdns/stats")
+    public java.util.Map<String, DocumentQueryService.MdnCounts> mdnStats() {
+        return query.mdnStats();
+    }
+
+    @GetMapping("/{id}/mdn/content")
+    public ResponseEntity<byte[]> mdnContent(@PathVariable UUID id) {
+        return ResponseEntity.ok().contentType(MediaType.APPLICATION_OCTET_STREAM)
+                .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment().filename(id + ".mdn").build().toString())
+                .body(writer.mdnContent(id));
     }
 
     @GetMapping("/{id}/storage-status")

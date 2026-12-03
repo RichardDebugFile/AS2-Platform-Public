@@ -174,6 +174,10 @@ async function send<T>(endpoint: string, init: RequestInit): Promise<ApiResponse
 }
 
 export const dataService = {
+    fileUrl: (endpoint: string) => {
+        const base = resolveHost(endpoint);
+        return typeof base === "string" ? `${base}${endpoint}` : undefined;
+    },
     get: <T = unknown>(endpoint: string) => request<T>(endpoint),
     post: <T = unknown>(endpoint: string, body?: unknown) =>
         request<T>(endpoint, { method: "POST", body: JSON.stringify(body) }),
