@@ -195,4 +195,7 @@ export const dataService = {
         }),
     /** Envio de archivos (multipart/form-data), p. ej. un certificado X.509. */
     upload: <T = unknown>(endpoint: string, form: FormData) => request<T>(endpoint, { method: "POST", body: form }),
+    postBytes: (endpoint: string, body: Blob) => request<void>(endpoint, {
+        method: "POST", body, headers: { "Content-Type": "application/octet-stream" },
+    }),
 };

@@ -66,7 +66,7 @@ export interface EdiDocument {
     validationDetail: string | null;
     attributes: string | null;
     fileName: string | null;
-    partnerCopyStatus: "COPIED" | "PENDING" | null;
+    partnerCopyStatus: "COPIED" | "PENDING" | "WATCHER_MANAGED" | null;
     createdBy: string | null;
     createdAt: string;
     updatedAt: string;
@@ -110,7 +110,7 @@ export interface StorageStatus {
     repositoryFile: boolean;
     fileName: string | null;
     partnerCopy: boolean;
-    partnerCopyStatus: "COPIED" | "PENDING" | null;
+    partnerCopyStatus: "COPIED" | "PENDING" | "WATCHER_MANAGED" | null;
 }
 
 export interface DocumentStats {

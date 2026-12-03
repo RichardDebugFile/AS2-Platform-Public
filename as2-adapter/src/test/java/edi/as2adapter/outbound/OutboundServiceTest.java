@@ -138,6 +138,30 @@ class OutboundServiceTest {
     }
 
     @Test
+    void exigeMdnSincronoFirmadoParaElEnvioAutomatico() throws Exception {
+        var peer = SimulatedPartner.start(PEER, LOCAL.certificate(), new AtomicReference<>("processed"),
+                new AtomicReference<>());
+        try {
+            var partner = new PartnerDirectory.Partner(partnerId, "SOCIO", null,
+                    "http://127.0.0.1:" + peer.getAddress().getPort() + "/as2",
+                    "RSA_SHA256", "AES256", "SHA256", 2, 5, true, false, "ASYNC", null, false, true);
+            when(partners.find("SOCIO")).thenReturn(new PartnerDirectory.Agreement(partner, null, null));
+            when(documents.ingestWatched(eq("SOCIO"), eq(X12), any())).thenReturn(new As2Documents.Ingested("CREATED",
+                    new As2Documents.Document(documentId, "CREATED", "850", "SOCIO", "OUTBOUND")));
+
+            var result = service.sendWatched("SOCIO", X12, "orden.edi");
+
+            assertThat(result.status()).isEqualTo("MDN_RECEIVED");
+            var completion = ArgumentCaptor.forClass(As2Documents.Result.class);
+            verify(documents).complete(eq(documentId), completion.capture());
+            assertThat(completion.getValue().receipt().signatureValid()).isTrue();
+            assertThat(completion.getValue().receipt().micMatches()).isTrue();
+        } finally {
+            peer.stop(0);
+        }
+    }
+
+    @Test
     void registraPendienteAntesDelCallbackAsincrono() throws Exception {
         HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         var callback = new AtomicReference<String>();

@@ -163,7 +163,7 @@ export default function DocumentDrawer({ doc, canSend, canDelete, onClose, onDel
                     )}
                 </Descriptions.Item>
                 <Descriptions.Item label={t("repository.detail.storageRows.partnerCopy")}>
-                    {storage && (
+                    {doc.partnerCopyStatus === "WATCHER_MANAGED" ? t("repository.copy.WATCHER_MANAGED") : storage && (
                         <Presence ok={storage.partnerCopy} yes={t("repository.detail.present")} no={t("repository.detail.missing")} />
                     )}
                 </Descriptions.Item>

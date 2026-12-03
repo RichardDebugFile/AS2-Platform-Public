@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { usePartnersStore, type FolderEntry, type FolderPrecheck, type Partner } from "../../store/partnersStore";
 import { HEALTH_COLOR, STATE_COLOR } from "./folderStyles";
+import FolderTransmissions from "./FolderTransmissions";
 
 interface Props {
     partner: Partner;
@@ -117,6 +118,7 @@ export default function FoldersPanel({ partner, canEdit, isAdmin }: Readonly<Pro
             )}
 
             <Table<FolderEntry> size="small" rowKey="name" pagination={false} columns={columns} dataSource={status?.folders ?? []} />
+            <FolderTransmissions partner={partner.as2Name} canEdit={canEdit} />
 
             <Space wrap>
                 <Button icon={<ReloadOutlined />} onClick={() => void getFolderStatus(partner.id)}>

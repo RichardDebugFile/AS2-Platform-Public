@@ -100,7 +100,7 @@ class X12ApiIntegrationTest {
     void listaLosEsquemas() throws Exception {
         mvc.perform(get("/api/documents/x12/schemas"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(3))
+                .andExpect(jsonPath("$.length()").value(5))
                 .andExpect(jsonPath("$[?(@.typeCode == '850')].requiredSegments[3]").value("BEG"));
     }
 

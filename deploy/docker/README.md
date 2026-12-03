@@ -8,6 +8,31 @@ con un tiempo máximo de ocho segundos por fuente (`gateway.dashboard.timeout-ms
 falla, la respuesta incluye `unavailable` con su nombre. `GET /api/documents/report.csv` exporta
 el rango y socio seleccionados como CSV UTF-8 con BOM.
 
+### Envío automático desde carpetas (HU-19)
+
+El adaptador sondea `Outgoing` cada 10 s y espera 5 s sin cambios antes de reservar un archivo.
+En modo dinámico, renueva cada 60 s los socios habilitados y con carpeta disponible. El modo
+por filtro usa un patrón de nombre como `*.edi`. Pide un MDN
+síncrono firmado con MIC coincidente. Solo archiva envíos con disposición `processed`; los demás
+quedan en `Error` junto con un archivo `.error.txt` con fecha y motivo. Si el proceso se interrumpe
+durante un envío, el archivo reservado aparece en Outgoing para que el operador compruebe el
+resultado en el repositorio antes de reintentar.
+
+La migración V5 identifica las copias gestionadas por el FileWatcher. El recuperador del repositorio
+omite esos documentos para que solo se muevan después de evaluar el MDN.
+
+| Variable | Valor predeterminado |
+|---|---|
+| `AS2_FILEWATCHER_ENABLED` | `true` |
+| `AS2_FILEWATCHER_PARTNERS` | Vacío para descubrimiento dinámico. Los laboratorios pueden usar una lista separada por comas. |
+| `AS2_FILEWATCHER_POLL_MS` | `10000` |
+| `AS2_FILEWATCHER_STABLE_MS` | `5000` |
+| `AS2_FILEWATCHER_MAX_BYTES` | `10485760` |
+
+En Socios → Carpetas se consultan contadores, archivos y descargas. ADMIN y OPERATOR pueden
+subir un X12 válido a un socio vigilado. El adaptador comparte la raíz de socios y el montaje
+ERP de los otros servicios.
+
 | Servicio | Qué es | Puertos publicados |
 |---|---|---|
 | `proxy` | nginx: TLS, redirección HTTP→HTTPS, consola web y proxy hacia el gateway | 80, 443 |

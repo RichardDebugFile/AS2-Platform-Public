@@ -180,7 +180,8 @@
     },
     "copy": {
       "COPIED": "Copiado al socio",
-      "PENDING": "Copia pendiente"
+      "PENDING": "Copia pendiente",
+      "WATCHER_MANAGED": "Gestionada por envío automático"
     },
     "columns": {
       "createdAt": "Fecha",

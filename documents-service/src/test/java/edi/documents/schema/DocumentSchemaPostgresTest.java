@@ -18,9 +18,9 @@ class DocumentSchemaPostgresTest {
     private DocumentSchemaRepository schemas;
 
     @Test
-    void laMigracionCargaLosEsquemasDe850_997_y_889() {
+    void lasMigracionesCarganLosEsquemasDeDocumentos() {
         assertThat(schemas.findAll()).extracting(DocumentSchema::getTypeCode)
-                .containsExactlyInAnyOrder("850", "997", "889");
+                .containsExactlyInAnyOrder("850", "997", "889", "856", "810");
         assertThat(schemas.findById("850").orElseThrow().getRequiredSegments())
                 .containsExactly("ISA", "GS", "ST", "BEG", "N1", "PO1", "CTT", "SE", "GE", "IEA");
     }
