@@ -98,10 +98,11 @@ class FileWatcherStorage {
     void store(String partner, String name, byte[] content) throws IOException {
         if (!isCandidate(name)) throw new IllegalArgumentException("Nombre de archivo inválido");
         Path directory = folder(partner, Folder.OUTGOING);
+        Path target = fileIn(directory, name);
         Path temporary = Files.createTempFile(directory, ".upload-", ".tmp");
         try {
             Files.write(temporary, content);
-            Files.move(temporary, directory.resolve(name));
+            Files.move(temporary, target);
         } finally {
             Files.deleteIfExists(temporary);
         }
@@ -109,7 +110,16 @@ class FileWatcherStorage {
 
     InputStream download(String partner, Folder folder, String name) throws IOException {
         if (!usableName(name)) throw new IllegalArgumentException("Nombre de archivo inválido");
-        return Files.newInputStream(folder(partner, folder).resolve(name), NO_LINK);
+        Path target = fileIn(folder(partner, folder), name);
+        return Files.newInputStream(target, NO_LINK);
+    }
+
+    private static Path fileIn(Path directory, String name) {
+        Path target = directory.resolve(name).normalize();
+        if (!target.startsWith(directory)) {
+            throw new IllegalArgumentException("Nombre de archivo inválido");
+        }
+        return target;
     }
 
     void finish(String partner, Path source, String originalName, Instant time, String error) throws IOException {
