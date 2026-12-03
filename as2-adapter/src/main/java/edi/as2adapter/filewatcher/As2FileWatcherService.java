@@ -18,6 +18,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicReference;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -39,8 +40,8 @@ class As2FileWatcherService {
     private final Duration stability;
     private final Map<Path, Observation> observed = new HashMap<>();
     private final Map<Path, Completed> awaitingMove = new HashMap<>();
-    private volatile List<String> partners = List.of();
-    private volatile Status status;
+    private final AtomicReference<List<String>> partners = new AtomicReference<>(List.of());
+    private final AtomicReference<Status> status;
     private Instant refreshedAt = Instant.MIN;
 
     As2FileWatcherService(FileWatcherStorage storage, PartnerDirectory directory, OutboundService outbound,
@@ -55,7 +56,7 @@ class As2FileWatcherService {
         this.enabled = enabled;
         this.configured = Arrays.stream(explicit.split(",")).map(String::strip).filter(s -> !s.isEmpty()).distinct().toList();
         this.stability = Duration.ofMillis(stableMillis);
-        this.status = new Status(enabled, mode(), List.of(), null, 0);
+        this.status = new AtomicReference<>(new Status(enabled, mode(), List.of(), null, 0));
     }
 
     @Scheduled(fixedDelayString = "${AS2_FILEWATCHER_POLL_MS:10000}")
@@ -65,7 +66,8 @@ class As2FileWatcherService {
         refresh(now);
         retryMoves();
         var activeFiles = new java.util.HashSet<Path>();
-        for (String partner : partners) {
+        List<String> watchedPartners = partners.get();
+        for (String partner : watchedPartners) {
             try {
                 var files = storage.outgoing(partner);
                 if (files.isEmpty()) continue;
@@ -80,7 +82,7 @@ class As2FileWatcherService {
             }
         }
         observed.keySet().retainAll(activeFiles);
-        status = new Status(true, mode(), partners, now, observed.size() + awaitingMove.size());
+        status.set(new Status(true, mode(), watchedPartners, now, observed.size() + awaitingMove.size()));
     }
 
     private String mode() {
@@ -89,13 +91,13 @@ class As2FileWatcherService {
 
     private void refresh(Instant now) {
         if (!configured.isEmpty()) {
-            partners = configured;
+            partners.set(configured);
         } else if (Duration.between(refreshedAt, now).compareTo(REFRESH) >= 0) {
             try {
-                partners = List.copyOf(directory.watchedPartners());
+                partners.set(List.copyOf(directory.watchedPartners()));
                 refreshedAt = now;
-            } catch (As2Exception e) {
-                partners = List.of();
+            } catch (As2Exception _) {
+                partners.set(List.of());
                 log.warn("Se pausó el envío automático mientras no se puede consultar a los socios");
             }
         }
@@ -160,7 +162,7 @@ class As2FileWatcherService {
     }
 
     Status status() {
-        return status;
+        return status.get();
     }
 
     private PathMatcher filter(String partner) {
@@ -181,7 +183,7 @@ class As2FileWatcherService {
     }
 
     void upload(String partner, String name, InputStream input) throws IOException {
-        if (!enabled || !partners.contains(partner)) {
+        if (!enabled || !partners.get().contains(partner)) {
             throw new IllegalArgumentException("El envío automático no está activo para este socio");
         }
         if (!filter(partner).matches(Path.of(name))) {

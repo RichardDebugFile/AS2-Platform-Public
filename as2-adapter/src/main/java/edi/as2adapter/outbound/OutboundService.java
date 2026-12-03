@@ -80,24 +80,23 @@ public class OutboundService {
         if (outgoing != null && outgoing.compression()) {
             throw new IllegalArgumentException("La compresión AS2 del socio requiere una configuración sin compresión");
         }
-        boolean requestMdn = watched || partner.requestMdn();
-        boolean asynchronous = !watched && requestMdn && asynchronousMdn(agreement);
-        boolean signedMdn = watched || (requestMdn && (asynchronous || requestsSignedMdn(agreement)));
+        var receipt = receiptPolicy(agreement, watched);
         var algorithms = algorithms(agreement);
         var instant = Instant.now();
         var recipients = certificates.recipients(partners.certificates(partner.id(), "ENCRYPTION"), instant);
         if (recipients.isEmpty()) throw new IllegalArgumentException("Cargue un certificado de cifrado activo del socio");
-        List<X509Certificate> signers = requestMdn
+        List<X509Certificate> signers = receipt.requested()
                 ? PartnerCertificates.current(partners.certificates(partner.id(), "SIGNATURE"), instant) : List.of();
-        if (signedMdn && signers.isEmpty()) throw new IllegalArgumentException("Cargue un certificado de firma activo del socio");
+        if (receipt.signed() && signers.isEmpty()) throw new IllegalArgumentException("Cargue un certificado de firma activo del socio");
 
         String to = first(partner.partnerAs2Name(), partner.as2Name());
         var options = new MessageBuilder.Options(algorithms.signing().replace("RSA_", ""),
-                first(partner.micAlgorithm(), MessageBuilder.MIC_ALGORITHM), algorithms.encryption(), recipients, requestMdn, signedMdn);
+                first(partner.micAlgorithm(), MessageBuilder.MIC_ALGORITHM), algorithms.encryption(), recipients,
+                receipt.requested(), receipt.signed());
         var request = new MessageBuilder.Request(identity.as2Id(), to, identity.receiptAddress(),
                 content, X12, fileName, identity.get(), recipients.getFirst());
         OutboundMessage message = builder.build(request, options);
-        if (asynchronous) message = withCallback(message);
+        if (receipt.asynchronous()) message = withCallback(message);
         var headers = Map.of(
                 "Message-ID", message.messageId(), "AS2-From", identity.as2Id(), "AS2-To", to,
                 "X-MIC", message.mic(), "X-MIC-Algorithm", message.micAlgorithm(),
@@ -110,17 +109,27 @@ public class OutboundService {
                     message.mic(), false, null, "El documento no superó la validación X12 del repositorio");
         }
         SendResult result;
-        if (asynchronous) documents.complete(stored.document().id(), new As2Documents.Result(MDN_PENDING, null, null));
+        if (receipt.asynchronous()) documents.complete(stored.document().id(), new As2Documents.Result(MDN_PENDING, null, null));
         try {
             result = transmit(partner, target, message, options, signers, instant, watched || partner.validateMic());
         } catch (As2Exception e) {
             return complete(partner.as2Name(), stored.document().id(), message, null, e.getMessage());
         }
-        if (asynchronous) {
+        if (receipt.asynchronous()) {
             return new Outcome(stored.document().id(), message.messageId(), MDN_PENDING, message.mic(), false, null, null);
         }
         return complete(partner.as2Name(), stored.document().id(), message, result, result.rejection());
     }
+
+    private static ReceiptPolicy receiptPolicy(Agreement agreement, boolean watched) {
+        if (watched) return new ReceiptPolicy(true, false, true);
+        boolean requested = agreement.partner().requestMdn();
+        boolean asynchronous = requested && asynchronousMdn(agreement);
+        boolean signed = requested && (asynchronous || requestsSignedMdn(agreement));
+        return new ReceiptPolicy(requested, asynchronous, signed);
+    }
+
+    private record ReceiptPolicy(boolean requested, boolean asynchronous, boolean signed) {}
 
     private static boolean asynchronousMdn(Agreement agreement) {
         var mdn = agreement.mdn();

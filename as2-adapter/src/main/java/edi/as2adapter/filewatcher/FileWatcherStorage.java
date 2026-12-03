@@ -19,6 +19,7 @@ import org.springframework.stereotype.Component;
 @Component
 class FileWatcherStorage {
     private static final LinkOption NO_LINK = LinkOption.NOFOLLOW_LINKS;
+    private static final String PROCESSING_PREFIX = ".processing-";
     private final Path root;
     private final Path shared;
     private final int maximumBytes;
@@ -56,7 +57,7 @@ class FileWatcherStorage {
         try (var entries = Files.list(path)) {
             var files = entries.filter(file -> Files.isRegularFile(file, NO_LINK))
                     .filter(file -> usableName(file.getFileName().toString())
-                            || file.getFileName().toString().startsWith(".processing-"))
+                            || file.getFileName().toString().startsWith(PROCESSING_PREFIX))
                     .sorted(Comparator.comparing(Path::getFileName)).toList();
             var result = new java.util.ArrayList<Entry>();
             for (Path file : files) {
@@ -79,7 +80,7 @@ class FileWatcherStorage {
     }
 
     Path claim(Path source) throws IOException {
-        return Files.move(source, source.resolveSibling(".processing-" + UUID.randomUUID() + "-" + source.getFileName()),
+        return Files.move(source, source.resolveSibling(PROCESSING_PREFIX + UUID.randomUUID() + "-" + source.getFileName()),
                 StandardCopyOption.ATOMIC_MOVE);
     }
 
@@ -125,7 +126,7 @@ class FileWatcherStorage {
     void finish(String partner, Path source, String originalName, Instant time, String error) throws IOException {
         Path folder = folder(partner, error == null ? Folder.ARCHIVE : Folder.ERROR);
         String timestamp = time.toString().replace(":", "").replace(".", "");
-        String claimId = source.getFileName().toString().substring(".processing-".length(), 48);
+        String claimId = source.getFileName().toString().substring(PROCESSING_PREFIX.length(), 48);
         Path destination = folder.resolve(timestamp + "-" + claimId + "-" + originalName);
         if (error != null) {
             Path note = destination.resolveSibling(destination.getFileName() + ".error.txt");
