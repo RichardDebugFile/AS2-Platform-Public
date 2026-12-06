@@ -6,6 +6,7 @@ frontend/coverage/
 .git/
 .github/
 _local/
+.local-data/
 .claude/
 **/*.log
 **/logs/

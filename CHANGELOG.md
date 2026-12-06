@@ -6,6 +6,9 @@ Qué cambia en cada versión y para qué sirve. Escrito para quien administra o 
 
 ## Sin publicar
 
+- Arranque local en Windows 11 (AS2-143). Se comprueba Docker, se espera a PostgreSQL, se prepara
+  la identidad AS2 de desarrollo y se detienen los procesos registrados con `stop.bat`.
+
 - Envío automático desde Outgoing. Los documentos con MDN procesado se archivan y los rechazos
   quedan en Error con un archivo de diagnóstico. La consola permite consultar y subir archivos.
 

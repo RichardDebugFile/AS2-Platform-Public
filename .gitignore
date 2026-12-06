@@ -49,6 +49,7 @@ frontend/dist/
 
 # --- Espacio de trabajo local (notas, borradores, material privado) ---
 /_local/
+/.local-data/
 
 # --- Cobertura y análisis (Vitest / SonarQube) ---
 frontend/coverage/
