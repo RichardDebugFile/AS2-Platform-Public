@@ -159,7 +159,6 @@
     "problems_other": "{{count}} services with problems",
     "auto": "Auto check (30 s)",
     "latency": "Latency:",
-    "noComponents": "The service publishes no internal checks.",
     "gatewayNote": "It answers this request: if you see it, it is online.",
     "components": {
       "db": "Database",
@@ -194,5 +193,7 @@
     "componentDown": "Failing"
   },
   "filters": { "any": "Any" },
-  "theme": { "toDark": "Switch to dark mode", "toLight": "Switch to light mode" }
+  "theme": { "toDark": "Switch to dark mode", "toLight": "Switch to light mode" },
+  "x12Types": { "810": "Invoice", "820": "Payment remittance", "846": "Inventory", "850": "Purchase order", "855": "Order acknowledgment", "856": "Ship notice", "860": "Order change", "889": "Promotion announcement", "997": "Functional acknowledgment" },
+  "unavailable": { "title": "Could not load", "retry": "Retry", "errors": "No errors in the selected range." }
 }

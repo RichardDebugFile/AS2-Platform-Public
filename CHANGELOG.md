@@ -7,10 +7,21 @@ Qué cambia en cada versión y para qué sirve. Escrito para quien administra o 
 ## Sin publicar
 
 ### Novedades
+- Indicador de estado único en la consola (HU-25). Documentos, bitácora, socios, carpetas, certificados,
+  usuarios y estado del sistema muestran el estado con una forma, un color y un texto; el código técnico
+  aparece al pasar el cursor. Los documentos usan la misma clasificación que el tablero de Inicio.
 - Modo oscuro de la consola (HU-25). Un botón en la cabecera alterna entre modo claro y oscuro; la
   consola recuerda la elección en el navegador y, la primera vez, sigue la preferencia del sistema.
 
 ### Correcciones
+- Cuando una consulta falla, Inicio y Documentos dicen "No se pudo consultar" con un botón para
+  reintentar, en lugar de mostrar ceros o "no hay datos" (HU-25).
+- La bitácora traduce los 12 eventos de fallo y de acuses que antes aparecían con su código interno, como
+  `DOCUMENT_SEND_FAILED` o `MDN_TIMEOUT`; una prueba avisa si un servicio publica un evento sin traducción.
+- El reporte de Inicio nombra cada tipo de documento ("850 · Orden de compra") y los certificados por
+  caducar muestran su uso traducido. El detalle de un documento muestra su estado junto al título.
+- La columna "Carpeta del socio" solo destaca la copia pendiente; el aviso del perfil demo de Mailpit
+  solo aparece con la consola abierta en el propio equipo.
 - Contraste legible en toda la consola (HU-25). Los textos secundarios, las etiquetas de estado y los
   textos guía de los filtros cumplen el contraste mínimo de WCAG 2.2 AA en los dos modos.
 - Los filtros de Documentos y de la Bitácora muestran siempre su nombre ("Estado: Recibido"), también

@@ -1,7 +1,8 @@
-import { Alert, Button, List, Select, Space, Tag, Typography, Upload } from "antd";
+import { Alert, Button, List, Select, Space, Typography, Upload } from "antd";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { dataService } from "../../service/dataService";
+import StatusIndicator from "../../components/StatusIndicator";
 
 type Watcher = { enabled: boolean; partners: string[]; pending: number; lastPoll: string | null };
 type Entry = { name: string; bytes: number; modifiedAt: string };
@@ -61,7 +62,7 @@ export default function FolderTransmissions({ partner, canEdit }: Readonly<Props
     return <Space direction="vertical" style={{ width: "100%" }}>
         <Typography.Title level={5} style={{ margin: 0 }}>{t("title")}</Typography.Title>
         <Space wrap>
-            <Tag color={automatic ? "green" : "default"}>{t(automatic ? "enabled" : "disabled")}</Tag>
+            <StatusIndicator level={automatic ? "ok" : "neutral"} label={t(automatic ? "enabled" : "disabled")} />
             <Select aria-label={t("folder")} value={folder} onChange={setFolder} style={{ minWidth: 155 }}
                 options={folders.map(name => ({
                     value: name, label: counts[name] === undefined ? name : `${name} (${counts[name]})`,

@@ -71,6 +71,18 @@
     "DOCUMENT_TYPE_CREATED": "Document type added",
     "DOCUMENT_TYPE_UPDATED": "Document type updated",
     "DOCUMENT_TYPE_DELETED": "Document type deleted",
-    "PARTNER_DOCUMENT_TYPES_UPDATED": "Partner documents"
+    "PARTNER_DOCUMENT_TYPES_UPDATED": "Partner documents",
+    "DOCUMENT_SEND_FAILED": "Send failed",
+    "DOCUMENT_RECEIVE_FAILED": "Receive failed",
+    "DUPLICATE_DETECTED": "Duplicate document discarded",
+    "SIGNATURE_NOT_REQUIRED": "Received unsigned (allowed for the partner)",
+    "AS2_MDN_SENT": "Receipt sent to the partner",
+    "AS2_MDN_SEND_FAILED": "Could not send the receipt to the partner",
+    "ACK_997_SEND_FAILED": "Could not send the 997",
+    "MDN_MIC_MISMATCH": "Receipt does not match what was sent",
+    "MDN_REJECTED": "Receipt rejected",
+    "MDN_STORAGE_FAILED": "Could not store the receipt",
+    "MDN_WAIT_NOTICE": "Receipt delayed",
+    "MDN_TIMEOUT": "Receipt overdue"
   }
 }

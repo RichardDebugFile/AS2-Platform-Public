@@ -210,4 +210,29 @@ describe("repositorio de documentos", () => {
         expect(ingest.headers["Message-ID"]).toBe("<prueba-1@example.com>");
         expect(ingest.headers["Content-Type"]).toContain("text/plain");
     });
+
+    it("estados con el indicador único: nivel según el tablero y el código en el tooltip (AS2-147)", async () => {
+        renderAs(AUDITOR);
+        const received = await screen.findByText("Recibido");
+        // Recibido cuenta como "en curso" en el tablero del backend: aquí tampoco es verde.
+        expect(received.closest(".status-indicator")).toHaveClass("status-progress");
+        expect(screen.getByText("Copia pendiente").closest(".status-indicator")).toHaveClass("status-warning");
+        fireEvent.mouseEnter(received.closest(".status-indicator")!);
+        expect(await screen.findByText("RECEIVED")).toBeInTheDocument();
+    });
+
+    it("si la búsqueda falla, la tabla dice 'no se pudo consultar' y las cifras no inventan ceros", async () => {
+        fetchMock.mockImplementation(async (url: string) => {
+            const path = String(url).replace("https://as2.example.com/api", "");
+            if (path.startsWith("/documents/search") || path === "/documents/stats") return json(503, { message: "Servicio no disponible" });
+            if (path.startsWith("/partners")) return json(200, []);
+            return json(404);
+        });
+        renderAs(AUDITOR);
+
+        expect(await screen.findByTestId("unavailable-state")).toBeInTheDocument();
+        expect(screen.getAllByText("Servicio no disponible").length).toBeGreaterThanOrEqual(1);
+        expect(screen.queryByText("No hay documentos para estos filtros")).not.toBeInTheDocument();
+        expect(screen.getAllByText("—").length).toBeGreaterThanOrEqual(4);
+    });
 });

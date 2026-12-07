@@ -6,7 +6,9 @@ import { useTranslation } from "react-i18next";
 import { hasAnyRole, useAuthStore } from "../../store/authStore";
 import { usePartnersStore, type Partner } from "../../store/partnersStore";
 import PartnerDrawer from "./PartnerDrawer";
-import { HEALTH_COLOR, STATE_COLOR } from "./folderStyles";
+import { STATE_COLOR } from "./folderStyles";
+import StatusIndicator from "../../components/StatusIndicator";
+import { folderHealthLevel } from "../../components/status";
 
 /** Socios comerciales: todos los roles consultan; ADMIN y OPERATOR registran y editan. */
 export default function PartnersPage() {
@@ -87,7 +89,7 @@ export default function PartnersPage() {
                 return (
                     <Space size={4} wrap>
                         <Tag color={STATE_COLOR[f.folderState]}>{t(`folders.states.${f.folderState}`)}</Tag>
-                        {f.health !== "OK" && <Tag color={HEALTH_COLOR[f.health]}>{t(`folders.healths.${f.health}`)}</Tag>}
+                        {f.health !== "OK" && <StatusIndicator level={folderHealthLevel(f.health)} label={t(`folders.healths.${f.health}`)} />}
                     </Space>
                 );
             },
@@ -96,7 +98,7 @@ export default function PartnersPage() {
             title: t("list.columns.status"),
             dataIndex: "active",
             render: (active: boolean) => (
-                <Tag color={active ? "green" : "default"}>{active ? t("list.statusActive") : t("list.statusInactive")}</Tag>
+                <StatusIndicator level={active ? "ok" : "neutral"} label={active ? t("list.statusActive") : t("list.statusInactive")} />
             ),
         },
         {

@@ -14,6 +14,11 @@ import { useAuthStore } from "../../store/authStore";
 import { formatDateTime } from "../../utils/dateTime";
 
 const SECURITIES: SmtpSecurity[] = ["STARTTLS", "SSL", "NONE"];
+
+/** El aviso del perfil demo (Mailpit) solo tiene sentido con la consola abierta en el propio equipo (H14). */
+function isLocalConsole(): boolean {
+    return ["localhost", "127.0.0.1", "[::1]"].includes(globalThis.location?.hostname ?? "");
+}
 const KNOWN_PORTS = new Set([25, 465, 587, 1025]);
 
 interface FormValues {
@@ -185,7 +190,7 @@ export default function SmtpSettingsPage() {
                                 {t("smtp.save")}
                             </Button>
                         </Form>
-                        <Typography.Text type="secondary">{t("smtp.demoHint")}</Typography.Text>
+                        {isLocalConsole() && <Typography.Text type="secondary">{t("smtp.demoHint")}</Typography.Text>}
                     </Space>
                 </Card>
             </Col>

@@ -19,7 +19,9 @@
     "match": "MIC matches",
     "signature": "Valid signature",
     "delivery": "Delivery confirmed",
-    "download": "Download MDN"
+    "download": "Download MDN",
+    "dispositionOk": "Processed by the partner",
+    "dispositionError": "Rejected or with errors"
   },
   "title": "EDI documents",
   "tabs": {
@@ -177,6 +179,21 @@
       "DELIVERY_FAILED": "Delivery failed",
       "PROCESSING_FAILED": "Processing error",
       "DUPLICATE": "Duplicate"
+    },
+    "statusHint": {
+      "CREATED": "Stored in the repository, not sent yet.",
+      "RECEIVED": "Received from the partner and stored in the repository.",
+      "SENT": "The partner received it; its receipt is pending.",
+      "MDN_PENDING": "Sent; the partner's receipt will arrive separately.",
+      "MDN_RECEIVED": "The partner confirmed receipt with a valid MDN.",
+      "VALIDATED": "Matches the X12 schema of its document type.",
+      "DELIVERED": "Delivered and copied to the partner folder.",
+      "SEND_FAILED": "The document could not be delivered to the partner.",
+      "MDN_FAILED": "The partner replied that it could not process the document.",
+      "VALIDATION_FAILED": "Does not match the X12 schema of its document type.",
+      "DELIVERY_FAILED": "Could not be copied to the partner folder.",
+      "PROCESSING_FAILED": "Internal processing of the document failed.",
+      "DUPLICATE": "The partner resent a Message-ID already received; it was not duplicated."
     },
     "copy": {
       "COPIED": "Copied to partner",

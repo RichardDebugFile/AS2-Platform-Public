@@ -175,10 +175,36 @@ describe("inicio (tablero)", () => {
     it("muestra el certificado por caducar y prepara el CSV con el socio seleccionado", async () => {
         directory.expiring = [{ partner: "SOCIO-A", usage: "SIGNATURE", daysRemaining: 20 }];
         renderHome();
-        expect(await screen.findByText("SOCIO-A · SIGNATURE · quedan 20 días")).toBeInTheDocument();
+        expect(await screen.findByText("SOCIO-A · Firma · quedan 20 días")).toBeInTheDocument();
         fireEvent.mouseDown(screen.getByRole("combobox", { name: "Socio" }));
         fireEvent.click(await screen.findByTitle("SOCIO-A"));
         const download = screen.getByRole("link", { name: "Descargar CSV" });
         expect(download.getAttribute("href")).toMatch(/\/documents\/report\.csv\?from=.+&to=.+&partner=SOCIO-A$/);
+    });
+
+    it("si la consulta falla muestra 'no se pudo consultar', no 'no hay datos' (AS2-147)", async () => {
+        fetchMock.mockImplementation(async (url: string) => {
+            const path = String(url).replace("https://as2.example.com/api", "");
+            if (path.startsWith("/dashboard?")) return json(503, { message: "Servicio no disponible" });
+            if (path === "/system/status") return json(200, status);
+            return json(404);
+        });
+        renderHome();
+
+        expect(await screen.findByText(/Servicio no disponible/)).toBeInTheDocument();
+        expect(screen.getAllByText("No se pudo consultar").length).toBeGreaterThanOrEqual(4);
+        expect(screen.queryByText("No hay documentos en el rango elegido.")).not.toBeInTheDocument();
+        expect(screen.queryByText("No hay certificados próximos a caducar")).not.toBeInTheDocument();
+        expect(screen.queryByText(/En curso: 0/)).not.toBeInTheDocument();
+
+        fireEvent.click(screen.getAllByRole("button", { name: /Reintentar/ })[0]);
+        await waitFor(() => expect(paths().filter((p) => p.startsWith("/dashboard?")).length).toBeGreaterThanOrEqual(2));
+    });
+
+    it("el reporte nombra cada tipo de documento", async () => {
+        dashboardBody = { ...dashboard, byType: { "850": 3, "999": 1 } };
+        renderHome();
+        expect(await screen.findByText("850 · Orden de compra · 3")).toBeInTheDocument();
+        expect(screen.getByText("999 · 1")).toBeInTheDocument();
     });
 });

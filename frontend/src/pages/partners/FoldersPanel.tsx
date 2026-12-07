@@ -3,8 +3,10 @@ import { Alert, App, Button, Descriptions, Input, List, Modal, Space, Table, Tag
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { usePartnersStore, type FolderEntry, type FolderPrecheck, type Partner } from "../../store/partnersStore";
-import { HEALTH_COLOR, STATE_COLOR } from "./folderStyles";
+import { STATE_COLOR } from "./folderStyles";
 import FolderTransmissions from "./FolderTransmissions";
+import StatusIndicator from "../../components/StatusIndicator";
+import { folderHealthLevel } from "../../components/status";
 
 interface Props {
     partner: Partner;
@@ -97,7 +99,7 @@ export default function FoldersPanel({ partner, canEdit, isAdmin }: Readonly<Pro
                     <Tag color={STATE_COLOR[state]}>{t(`folders.states.${state}`)}</Tag>
                 </Descriptions.Item>
                 <Descriptions.Item label={t("folders.health")}>
-                    {status ? <Tag color={HEALTH_COLOR[status.health]}>{t(`folders.healths.${status.health}`)}</Tag> : "—"}
+                    {status ? <StatusIndicator level={folderHealthLevel(status.health)} label={t(`folders.healths.${status.health}`)} /> : "—"}
                 </Descriptions.Item>
                 <Descriptions.Item label={t("folders.shared")}>{partner.sharedFolderName ?? status?.sharedFolderName ?? "—"}</Descriptions.Item>
             </Descriptions>

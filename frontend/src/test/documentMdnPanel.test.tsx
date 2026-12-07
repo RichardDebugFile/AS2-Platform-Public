@@ -32,14 +32,16 @@ it("distingue un MDN asíncrono emitido con error y muestra su entrega", async (
     render(<DocumentMdnPanel id="mdn-id" />);
     expect(await screen.findByText("MDN emitido")).toBeInTheDocument();
     expect(screen.getByText("ASYNC")).toBeInTheDocument();
-    expect(screen.getByText(/decryption-failed/)).toBeInTheDocument();
+    // La disposición técnica queda en el tooltip; a la vista, el resultado en palabras del operador.
+    expect(screen.getByText("Rechazado o con error").closest(".status-indicator")).toHaveClass("status-error");
+    expect(screen.queryByText(/decryption-failed/)).not.toBeInTheDocument();
     expect(screen.getAllByText("No")).toHaveLength(2);
 });
 
 it("presenta como aceptado el acuse emitido con disposición procesada", async () => {
     stubFetch().mockResolvedValueOnce(json(200, { ...receipt, direction: "INBOUND", disposition: "processed" }));
     render(<DocumentMdnPanel id="mdn-id" />);
-    expect(await screen.findByText("processed")).toHaveClass("ant-tag-green");
+    expect((await screen.findByText("Procesado por el socio")).closest(".status-indicator")).toHaveClass("status-ok");
 });
 
 it.each([

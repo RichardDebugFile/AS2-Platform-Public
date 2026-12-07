@@ -1,4 +1,4 @@
-import { CheckCircleOutlined, CloseCircleOutlined, ExclamationCircleOutlined, ReloadOutlined } from "@ant-design/icons";
+import { ReloadOutlined } from "@ant-design/icons";
 import { Alert, Badge, Button, Card, Col, Empty, Row, Space, Statistic, Switch, Table, Tag, Typography } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import dayjs from "dayjs";
@@ -10,6 +10,7 @@ import { documentsApi, type Direction, type DocumentStatus, type EdiDocument } f
 import { formatDateTime } from "../../utils/dateTime";
 import { DirectionTag, StatusTag } from "../documents/documentTags";
 import { healthLevel, KNOWN_COMPONENTS, KNOWN_HEALTH } from "./serviceHealth";
+import StatusIndicator from "../../components/StatusIndicator";
 
 /** Intervalo de la revision automatica. */
 export const AUTO_REFRESH_MS = 30_000;
@@ -43,17 +44,9 @@ async function fetchFlow(): Promise<Flow> {
     };
 }
 
-function HealthTag({ status, label }: Readonly<{ status: string; label: string }>) {
-    const level = healthLevel(status);
-    let icon = <CloseCircleOutlined />;
-    if (level === "success") icon = <CheckCircleOutlined />;
-    else if (level === "warning") icon = <ExclamationCircleOutlined />;
-    const colorName = { success: "green", warning: "orange", error: "red", default: "default" }[level];
-    return (
-        <Tag color={colorName} icon={icon}>
-            {label}
-        </Tag>
-    );
+function HealthTag({ status, label, code }: Readonly<{ status: string; label: string; code?: string }>) {
+    const level = { success: "ok", warning: "warning", error: "error", default: "neutral" } as const;
+    return <StatusIndicator level={level[healthLevel(status)]} label={label} code={code} />;
 }
 
 /**
@@ -159,7 +152,7 @@ export default function SystemPage() {
                                 className="kpi-card"
                                 data-testid={`service-card-${s.service}`}
                                 title={<span className="mono-text">{s.service}</span>}
-                                extra={<HealthTag status={s.status} label={healthText(s.status)} />}
+                                extra={<HealthTag status={s.status} label={healthText(s.status)} code={s.status} />}
                             >
                                 <Typography.Text type="secondary">
                                     {t("systemPage.latency")}{" "}
@@ -179,9 +172,12 @@ export default function SystemPage() {
                                         ))}
                                     </ul>
                                 ) : (
-                                    <Typography.Paragraph type="secondary" style={{ margin: "8px 0 0" }}>
-                                        {s.service === "gateway" ? t("systemPage.gatewayNote") : t("systemPage.noComponents")}
-                                    </Typography.Paragraph>
+                                    // Sin verificaciones internas no se repite un aviso en cada tarjeta (AS2-145, H14).
+                                    s.service === "gateway" && (
+                                        <Typography.Paragraph type="secondary" style={{ margin: "8px 0 0" }}>
+                                            {t("systemPage.gatewayNote")}
+                                        </Typography.Paragraph>
+                                    )
                                 )}
                             </Card>
                         </Col>

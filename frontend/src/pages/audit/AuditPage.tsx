@@ -7,6 +7,7 @@ import { useAuditStore, type AuditEvent } from "../../store/auditStore";
 import { formatDateTime } from "../../utils/dateTime";
 import { useSearchAsYouType } from "../../hooks/useSearchAsYouType";
 import { toFilters, type FilterForm } from "./auditFilters";
+import StatusIndicator from "../../components/StatusIndicator";
 
 /** Texto de un valor anterior o nuevo en la tabla de cambios. */
 function shown(v: unknown): string {
@@ -59,7 +60,7 @@ export default function AuditPage() {
         {
             title: t("columns.status"),
             dataIndex: "status",
-            render: (v: AuditEvent["status"]) => <Tag color={v === "SUCCESS" ? "green" : "red"}>{t(`status.${v}`)}</Tag>,
+            render: (v: AuditEvent["status"]) => <StatusIndicator level={v === "SUCCESS" ? "ok" : "error"} label={t(`status.${v}`)} />,
         },
         // Sin "ellipsis": con el ancho automatico de la tabla no recorta y empuja las demas columnas fuera
         // de la vista. El detalle se parte en varias lineas.

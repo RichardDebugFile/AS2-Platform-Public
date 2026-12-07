@@ -58,7 +58,7 @@ describe("tema: contraste WCAG 2.2 AA (AS2-146)", () => {
         ];
         for (const [mode, block] of [["light", lightBlock], ["dark", darkBlock]] as const) {
             const tones = statusFor(mode);
-            for (const level of LEVELS.filter((l) => l !== "neutral")) {
+            for (const level of LEVELS) {
                 for (const part of ["text", "bg", "border"] as const) {
                     const value = new RegExp(`--as2-status-${level}-${part}:\\s*(#[0-9a-f]{6})`, "i").exec(block)?.[1];
                     expect(value?.toLowerCase(), `${mode} ${level} ${part}`).toBe(tones[level][part].toLowerCase());

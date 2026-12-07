@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useAuthStore } from "../store/authStore";
 import { useUsersStore, type NewUser, type Role, type User } from "../store/usersStore";
+import StatusIndicator from "../components/StatusIndicator";
 
 const ROLES: Role[] = ["ADMIN", "OPERATOR", "AUDITOR"];
 
@@ -64,7 +65,7 @@ export default function UsersPage() {
             title: t("users.columns.status"),
             dataIndex: "active",
             render: (active: boolean) => (
-                <Tag color={active ? "green" : "default"}>{active ? t("users.active") : t("users.inactive")}</Tag>
+                <StatusIndicator level={active ? "ok" : "neutral"} label={active ? t("users.active") : t("users.inactive")} />
             ),
         },
         {
