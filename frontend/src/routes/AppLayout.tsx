@@ -7,6 +7,7 @@ import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import logo from "../assets/logo.svg";
 import LanguageSelector from "../components/LanguageSelector";
 import FlowHealth from "../components/FlowHealth";
+import ThemeToggle from "../components/ThemeToggle";
 import SessionGuard from "../session/SessionGuard";
 import { useAuthStore } from "../store/authStore";
 import { initials } from "./initials";
@@ -68,6 +69,7 @@ export default function AppLayout() {
                         <Typography.Title level={1}>{here ? t(here.entry.label) : t("app.name")}</Typography.Title>
                     </div>
                     <FlowHealth />
+                    <ThemeToggle />
                     <LanguageSelector />
                     <Dropdown menu={{ items: userMenu }} trigger={["click"]} placement="bottomRight">
                         <button type="button" className="app-user" aria-label={user?.username}>

@@ -27,6 +27,102 @@
     --as2-shadow-card: 0 1px 2px rgba(16, 24, 40, 0.06);
 }
 
+/*
+ * Tonos de estado (HU-25, AS2-146): texto ≥ 4,5:1 sobre su fondo en los dos modos. Sustituyen a los
+ * colores predefinidos de Ant Design en las etiquetas, que daban 3,37:1 en verde (AS2-145, H05).
+ */
+:root {
+    --as2-status-ok-text: #0e6b4d;
+    --as2-status-ok-bg: #e7f5ef;
+    --as2-status-ok-border: #a6d9c5;
+    --as2-status-progress-text: #174ca8;
+    --as2-status-progress-bg: #eaf1fc;
+    --as2-status-progress-border: #b5cdf3;
+    --as2-status-warning-text: #93370d;
+    --as2-status-warning-bg: #fef3e2;
+    --as2-status-warning-border: #f5c98a;
+    --as2-status-error-text: #b42318;
+    --as2-status-error-bg: #fdeceb;
+    --as2-status-error-border: #f4b4ae;
+    --as2-status-info-text: #155b75;
+    --as2-status-info-bg: #e6f4f7;
+    --as2-status-info-border: #b3dde6;
+    --as2-status-accent-text: #5925dc;
+    --as2-status-accent-bg: #f4f3ff;
+    --as2-status-accent-border: #d9d6fe;
+}
+
+/* Modo oscuro: mismas variables con valores validados sobre las superficies oscuras (theme.ts). */
+:root[data-theme="dark"] {
+    --as2-color-bg-app: #0b1220;
+    --as2-color-bg-surface: #121a2b;
+    --as2-color-bg-subtle: #1a2436;
+    --as2-color-bg-sidebar: #070d18;
+    --as2-color-bg-sidebar-active: #1c2f4a;
+    --as2-color-bg-selected: #1a2c4d;
+    --as2-color-text-primary: #e6eaf0;
+    --as2-color-text-secondary: #a3adbd;
+    --as2-color-text-link: #6ea0f7;
+    --as2-color-border-default: #2a3548;
+    --as2-color-action-primary: #6ea0f7;
+    --as2-shadow-card: 0 1px 2px rgba(0, 0, 0, 0.4);
+    --as2-status-ok-text: #3cc48a;
+    --as2-status-ok-bg: #0f2e24;
+    --as2-status-ok-border: #1e5a44;
+    --as2-status-progress-text: #8db4f9;
+    --as2-status-progress-bg: #14274a;
+    --as2-status-progress-border: #2b4c85;
+    --as2-status-warning-text: #f2a13b;
+    --as2-status-warning-bg: #33240f;
+    --as2-status-warning-border: #6b4a1a;
+    --as2-status-error-text: #f47a70;
+    --as2-status-error-bg: #3a1a1a;
+    --as2-status-error-border: #73302b;
+    --as2-status-info-text: #3cb8d4;
+    --as2-status-info-bg: #0e2a33;
+    --as2-status-info-border: #1d5566;
+    --as2-status-accent-text: #b9a8fb;
+    --as2-status-accent-bg: #251c47;
+    --as2-status-accent-border: #43348a;
+}
+
+.ant-tag.ant-tag-green,
+.ant-tag.ant-tag-success {
+    color: var(--as2-status-ok-text);
+    background: var(--as2-status-ok-bg);
+    border-color: var(--as2-status-ok-border);
+}
+.ant-tag.ant-tag-blue,
+.ant-tag.ant-tag-geekblue,
+.ant-tag.ant-tag-processing {
+    color: var(--as2-status-progress-text);
+    background: var(--as2-status-progress-bg);
+    border-color: var(--as2-status-progress-border);
+}
+.ant-tag.ant-tag-orange,
+.ant-tag.ant-tag-gold,
+.ant-tag.ant-tag-warning {
+    color: var(--as2-status-warning-text);
+    background: var(--as2-status-warning-bg);
+    border-color: var(--as2-status-warning-border);
+}
+.ant-tag.ant-tag-red,
+.ant-tag.ant-tag-error {
+    color: var(--as2-status-error-text);
+    background: var(--as2-status-error-bg);
+    border-color: var(--as2-status-error-border);
+}
+.ant-tag.ant-tag-cyan {
+    color: var(--as2-status-info-text);
+    background: var(--as2-status-info-bg);
+    border-color: var(--as2-status-info-border);
+}
+.ant-tag.ant-tag-purple {
+    color: var(--as2-status-accent-text);
+    background: var(--as2-status-accent-bg);
+    border-color: var(--as2-status-accent-border);
+}
+
 body {
     margin: 0;
     background: var(--as2-color-bg-app);
@@ -339,4 +435,13 @@ body {
     flex-wrap: wrap;
     gap: var(--as2-spacing-xs) var(--as2-spacing-xl);
     margin: var(--as2-spacing-lg) 0;
+}
+
+/* Etiqueta visible dentro de los filtros desplegables: no desaparece al elegir un valor (AS2-145, H06). */
+.select-prefix-label {
+    color: var(--as2-color-text-secondary);
+    margin-inline-end: var(--as2-spacing-xs);
+}
+.select-prefix-label::after {
+    content: ":";
 }

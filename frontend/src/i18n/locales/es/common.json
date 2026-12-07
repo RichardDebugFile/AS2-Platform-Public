@@ -192,5 +192,7 @@
     },
     "componentOk": "Correcta",
     "componentDown": "Con falla"
-  }
+  },
+  "filters": { "any": "Cualquiera" },
+  "theme": { "toDark": "Cambiar a modo oscuro", "toLight": "Cambiar a modo claro" }
 }

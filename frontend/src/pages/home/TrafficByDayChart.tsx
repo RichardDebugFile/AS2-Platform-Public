@@ -2,18 +2,20 @@ import dayjs from "dayjs";
 import { useTranslation } from "react-i18next";
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import type { DayTraffic } from "../../service/dashboardApi";
-import { color } from "../../theme";
-import { outcomeColor } from "./chartColors";
+import { useColors } from "../../hooks/useColors";
+import { useOutcomeColors, type Outcome } from "./chartColors";
 
-const SERIES = [
-    { key: "ok", fill: outcomeColor.OK },
-    { key: "failed", fill: outcomeColor.FAILED },
-    { key: "other", fill: outcomeColor.IN_PROGRESS },
-] as const;
+const SERIES: readonly { key: "ok" | "failed" | "other"; outcome: Outcome }[] = [
+    { key: "ok", outcome: "OK" },
+    { key: "failed", outcome: "FAILED" },
+    { key: "other", outcome: "IN_PROGRESS" },
+];
 
 /** Columnas apiladas por dia: correctos, con error y el resto. */
 export default function TrafficByDayChart({ days }: Readonly<{ days: DayTraffic[] }>) {
     const { t, i18n } = useTranslation("common");
+    const color = useColors();
+    const outcomeColor = useOutcomeColors();
     const nf = new Intl.NumberFormat(i18n.language);
     const short = (day: string) => dayjs(day).format(i18n.language.startsWith("en") ? "MM/DD" : "DD/MM");
     const long = (day: string) => dayjs(day).format("YYYY-MM-DD");
@@ -54,7 +56,7 @@ export default function TrafficByDayChart({ days }: Readonly<{ days: DayTraffic[
                             key={s.key}
                             dataKey={s.key}
                             stackId="day"
-                            fill={s.fill}
+                            fill={outcomeColor[s.outcome]}
                             stroke={color.bgSurface}
                             strokeWidth={2}
                             maxBarSize={24}

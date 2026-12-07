@@ -6,6 +6,18 @@ Qué cambia en cada versión y para qué sirve. Escrito para quien administra o 
 
 ## Sin publicar
 
+### Novedades
+- Modo oscuro de la consola (HU-25). Un botón en la cabecera alterna entre modo claro y oscuro; la
+  consola recuerda la elección en el navegador y, la primera vez, sigue la preferencia del sistema.
+
+### Correcciones
+- Contraste legible en toda la consola (HU-25). Los textos secundarios, las etiquetas de estado y los
+  textos guía de los filtros cumplen el contraste mínimo de WCAG 2.2 AA en los dos modos.
+- Los filtros de Documentos y de la Bitácora muestran siempre su nombre ("Estado: Recibido"), también
+  después de elegir un valor.
+- En los gráficos de Inicio, "Repetidos" usa un gris neutro en lugar del ámbar, que se confundía con el
+  rojo de "Con error" para personas con daltonismo.
+
 ## 0.9.0 — 2026-12-06
 
 ### Novedades
