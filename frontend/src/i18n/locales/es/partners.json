@@ -47,6 +47,7 @@
     "saved": "Cambios guardados",
     "foldersHint": "Al registrar el socio se crean sus configuraciones de salida, entrada y MDN con las carpetas por defecto; puede ajustarlas después en sus pestañas.",
     "loadError": "No se pudo cargar la configuración del socio: {{message}}",
+    "missingConfig": "Pendiente de configurar: {{sections}}. Complétalo en su pestaña y guarda.",
     "tabs": {
       "general": "Datos",
       "connection": "Conexión",
