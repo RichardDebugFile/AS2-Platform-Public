@@ -14,16 +14,16 @@ name: as2-platform-dev
 services:
   db:
     image: postgres:16
-    container_name: as2platform-dev-db
+    container_name: ${AS2_DEV_DB_NAME:-as2platform-dev-db}
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
-    ports: ["${DB_PORT:-5432}:5432"]
+    ports: ["127.0.0.1:${DB_PORT:-5432}:5432"]
     volumes:
       - dbdata:/var/lib/postgresql/data
       - ./db/init:/docker-entrypoint-initdb.d:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres"]
       interval: 5s
       timeout: 5s
       retries: 20
