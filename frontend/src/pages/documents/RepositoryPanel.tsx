@@ -74,6 +74,7 @@ function sum(values: Record<string, number> | undefined, keep: (k: string) => bo
 /** Repositorio de documentos (HU-14): estadisticas, busqueda con filtros, detalle y registro manual. */
 export default function RepositoryPanel({ canEdit, canDelete, onOpenInViewer, pending, onPendingHandled }: Readonly<Props>) {
     const { t, i18n } = useTranslation("documents");
+    const { t: tc } = useTranslation("common");
     const [form] = Form.useForm<FilterForm>();
     const searchAsYouType = useSearchAsYouType(form);
     const [filter, setFilter] = useState<DocumentFilter>({});
@@ -176,43 +177,51 @@ export default function RepositoryPanel({ canEdit, canDelete, onOpenInViewer, pe
                 }}
             >
                 <Form.Item name="partner">
-                    <Input allowClear placeholder={t("repository.filters.partner")} style={{ width: 160 }} />
+                    <Input allowClear aria-label={t("repository.filters.partner")} placeholder={t("repository.filters.partner")} style={{ width: 160 }} />
                 </Form.Item>
                 <Form.Item name="direction">
                     <Select
                         allowClear
-                        placeholder={t("repository.filters.direction")}
-                        style={{ width: 140 }}
+                        aria-label={t("repository.filters.direction")}
+                        prefix={<span className="select-prefix-label">{t("repository.filters.direction")}</span>}
+                        placeholder={tc("filters.any")}
+                        style={{ width: 200 }}
                         options={DIRECTIONS.map((d) => ({ value: d, label: t(`repository.direction.${d}`) }))}
                     />
                 </Form.Item>
                 <Form.Item name="type">
                     <Select
                         allowClear
-                        placeholder={t("repository.filters.type")}
-                        style={{ width: 110 }}
+                        aria-label={t("repository.filters.type")}
+                        prefix={<span className="select-prefix-label">{t("repository.filters.type")}</span>}
+                        placeholder={tc("filters.any")}
+                        style={{ width: 160 }}
                         options={X12_TYPES.map((v) => ({ value: v, label: v }))}
                     />
                 </Form.Item>
                 <Form.Item name="status">
                     <Select
                         allowClear
-                        placeholder={t("repository.filters.status")}
-                        style={{ width: 170 }}
+                        aria-label={t("repository.filters.status")}
+                        prefix={<span className="select-prefix-label">{t("repository.filters.status")}</span>}
+                        placeholder={tc("filters.any")}
+                        style={{ width: 230 }}
                         options={DOCUMENT_STATUSES.map((s) => ({ value: s, label: t(`repository.status.${s}`) }))}
                     />
                 </Form.Item>
                 <Form.Item name="mdn">
-                    <Select allowClear placeholder={t("mdn.filter")} style={{ width: 160 }}
+                    <Select allowClear aria-label={t("mdn.filter")}
+                        prefix={<span className="select-prefix-label">{t("mdn.filter")}</span>}
+                        placeholder={tc("filters.any")} style={{ width: 240 }}
                         options={["MISSING", "ERROR", "PRESENT"].map((value) => ({
                             value, label: t(`mdn.filters.${value}`),
                         }))} />
                 </Form.Item>
                 <Form.Item name="messageId">
-                    <Input allowClear placeholder={t("repository.filters.messageId")} style={{ width: 200 }} />
+                    <Input allowClear aria-label={t("repository.filters.messageId")} placeholder={t("repository.filters.messageId")} style={{ width: 200 }} />
                 </Form.Item>
                 <Form.Item name="isa">
-                    <Input allowClear placeholder={t("repository.filters.isa")} style={{ width: 130 }} />
+                    <Input allowClear aria-label={t("repository.filters.isa")} placeholder={t("repository.filters.isa")} style={{ width: 130 }} />
                 </Form.Item>
                 <Form.Item name="range">
                     <DatePicker.RangePicker

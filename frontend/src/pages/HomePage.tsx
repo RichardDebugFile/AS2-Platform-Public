@@ -9,7 +9,7 @@ import type { DeniedState } from "../routes/RequireRole";
 import { dashboardApi, type DashboardFilter, type DashboardOverview, type PartnerTraffic } from "../service/dashboardApi";
 import { DIRECTIONS, type Direction } from "../service/documentsApi";
 import { useAuthStore } from "../store/authStore";
-import { color } from "../theme";
+import { useColors } from "../hooks/useColors";
 import { formatDateTime } from "../utils/dateTime";
 import OutcomeBar from "./home/OutcomeBar";
 import SystemStatusCard from "./home/SystemStatusCard";
@@ -42,6 +42,7 @@ function toApi(f: Filters): DashboardFilter {
 /** Inicio (HU-20, AS2-99): cifras del rango, resultado, trafico por dia y por socio, y salud del sistema. */
 export default function HomePage() {
     const { t, i18n } = useTranslation("common");
+    const color = useColors();
     const { t: td } = useTranslation("documents");
     const user = useAuthStore((s) => s.user);
     const roles = (user?.roles ?? []).map((r) => t(`roles.${r}`)).join(", ");

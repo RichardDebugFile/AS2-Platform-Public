@@ -1,7 +1,7 @@
 import { Tooltip, Typography } from "antd";
 import { useTranslation } from "react-i18next";
 import type { Dashboard } from "../../service/dashboardApi";
-import { OUTCOMES, outcomeColor, type Outcome } from "./chartColors";
+import { OUTCOMES, useOutcomeColors, type Outcome } from "./chartColors";
 
 function countOf(d: Dashboard, o: Outcome): number {
     switch (o) {
@@ -19,6 +19,7 @@ function countOf(d: Dashboard, o: Outcome): number {
 /** Una barra segmentada con el reparto de resultados y, debajo, la leyenda con cada cifra. */
 export default function OutcomeBar({ data }: Readonly<{ data: Dashboard }>) {
     const { t, i18n } = useTranslation("common");
+    const outcomeColor = useOutcomeColors();
     const nf = new Intl.NumberFormat(i18n.language);
     const parts = OUTCOMES.map((o) => ({ o, n: countOf(data, o) }));
     const total = data.total;
