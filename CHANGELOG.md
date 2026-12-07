@@ -6,23 +6,34 @@ Qué cambia en cada versión y para qué sirve. Escrito para quien administra o 
 
 ## Sin publicar
 
-- Arranque local en Windows 11 (AS2-143). Se comprueba Docker, se espera a PostgreSQL, se prepara
-  la identidad AS2 de desarrollo y se detienen los procesos registrados con `stop.bat`.
+## 0.9.0 — 2026-12-06
 
-- Envío automático desde Outgoing. Los documentos con MDN procesado se archivan y los rechazos
-  quedan en Error con un archivo de diagnóstico. La consola permite consultar y subir archivos.
+### Novedades
+- Diagnóstico de conexión por socio (HU-17). Desde la pestaña Prueba se comprueba si el servidor del
+  socio responde, qué certificado TLS presenta y si acepta un 997 de prueba con su MDN. El perfil del
+  servidor deja descargar los certificados públicos de la plataforma para enviárselos al socio.
+- Gestión y trazabilidad de MDN (HU-18). El detalle del documento muestra el acuse recibido y el
+  emitido, con su resultado, firma y MIC, y permite descargarlos. Se registra el acuse asíncrono, se
+  marca el MIC distinto y se avisa a los 5, 10 y 15 minutos si un acuse no llega; a los 20 queda vencido.
+- Envío automático desde carpetas (HU-19). Basta dejar un archivo X12 en `Outgoing` del socio: con MDN
+  procesado pasa a `Archive` y, si falla o no es X12, va a `Error` con un archivo de diagnóstico. La
+  consola permite ver las carpetas, descargar y subir archivos para enviar.
+- Tablero operativo y reportes (HU-20). Inicio con los últimos 30 días, certificados próximos a vencer,
+  aviso de datos parciales si un servicio no responde y reporte CSV por rango y socio. La cabecera
+  muestra la salud del flujo AS2.
 
-- Gestión de MDN emitidos y recibidos desde el detalle del documento, con descarga del acuse,
-  validación del MIC, registro de la recepción asíncrona y avisos por acuses pendientes.
+### Correcciones
+- La ficha de un socio sin configuración de salida, entrada o MDN ya no muestra un aviso de error:
+  indica qué falta completar y en qué pestaña (AS2-142).
+- Arranque local en Windows 11 (AS2-143). `start.bat` comprueba Docker, espera a PostgreSQL, prepara la
+  identidad AS2 de desarrollo en `.local-data` y `stop.bat` detiene los procesos que registró.
 
-- Tablero de los últimos 30 días con certificados próximos a vencer, datos parciales y reporte CSV
-  por rango y socio. La cabecera muestra la salud del flujo AS2.
-
-- Diagnóstico AS2 por socio desde la consola. Permite comprobar el alcance HTTP, inspeccionar el
-  certificado TLS, enviar un 997 de prueba y descargar los certificados públicos de la plataforma.
-
-- La ficha de un socio que todavía no tiene configuración de salida, entrada o MDN ya no muestra un
-  aviso de error: indica qué falta completar y en qué pestaña (AS2-142).
+### Al actualizar
+- documents-service aplica al arrancar las migraciones V3 (seguimiento de MDN), V4 (esquemas 856 y 810)
+  y V5 (copias a cargo del envío automático).
+- Variables nuevas del as2-adapter, todas con valor por defecto: `AS2_MDN_CALLBACK_URL` y
+  `AS2_FILEWATCHER_ENABLED`, `AS2_FILEWATCHER_PARTNERS`, `AS2_FILEWATCHER_POLL_MS`,
+  `AS2_FILEWATCHER_STABLE_MS` y `AS2_FILEWATCHER_MAX_BYTES`.
 
 ## 0.8.0 — 2026-11-21
 

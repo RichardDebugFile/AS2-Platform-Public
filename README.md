@@ -9,9 +9,9 @@ acuses 997, avisos de despacho 856, facturas 810…) con socios comerciales medi
 
 Arquitectura de microservicios Spring Boot con una consola web React.
 
-**Versión 0.8.0 (MVP AS2).** La consola envía documentos a socios configurados con firma, cifrado
-y confirmación por MDN síncrono. En recepción, la plataforma registra el documento, devuelve el MDN
-firmado y envía automáticamente el acuse funcional 997 para los X12 850 válidos.
+**Versión 0.9.0.** Además del envío y la recepción AS2 con MDN firmado y acuse 997 (0.8.0), la
+plataforma diagnostica la conexión con cada socio, registra y vigila todos los MDN, envía sola los
+archivos que el ERP deja en `Outgoing` y muestra en Inicio el estado de la operación con reportes CSV.
 
 ## Módulos
 
