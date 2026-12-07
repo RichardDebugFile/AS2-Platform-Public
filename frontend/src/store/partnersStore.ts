@@ -138,6 +138,14 @@ export interface AlgorithmCatalog {
 
 export type ConfigKind = "outgoing" | "incoming" | "mdn";
 
+/** Configuraciones del socio; las que todavia no se guardaron (404) quedan en `missing`: no son un error. */
+export interface LoadedConfigs {
+    values: Partial<PartnerConfigs>;
+    missing: ConfigKind[];
+}
+
+const CONFIG_KINDS: ConfigKind[] = ["outgoing", "incoming", "mdn"];
+
 export type ActionResult<T = undefined> = { ok: true; data: T } | { ok: false; message: string };
 
 const BASE = "/partners";
@@ -171,7 +179,7 @@ interface PartnersState {
     setProduction: (id: string, enabled: boolean, confirm: string) => Promise<ActionResult<Partner>>;
     fetchPartners: (inactive?: boolean) => Promise<void>;
     fetchCatalog: () => Promise<void>;
-    getConfigs: (id: string) => Promise<ActionResult<PartnerConfigs>>;
+    getConfigs: (id: string) => Promise<ActionResult<LoadedConfigs>>;
     /** Alta completa: el socio y sus tres configuraciones por defecto, en una sola transaccion. */
     createPartner: (p: PartnerInput) => Promise<ActionResult<Partner>>;
     updatePartner: (id: string, p: PartnerInput) => Promise<ActionResult<Partner>>;
@@ -249,15 +257,16 @@ export const usePartnersStore = create<PartnersState>((set, get) => {
         },
 
         getConfigs: async (id) => {
-            const [outgoing, incoming, mdn] = await Promise.all([
-                dataService.get<OutgoingConfig>(`${byId(id)}/outgoing-config`),
-                dataService.get<IncomingConfig>(`${byId(id)}/incoming-config`),
-                dataService.get<MdnConfig>(`${byId(id)}/mdn-config`),
-            ]);
-            if (!outgoing.ok) return result(outgoing);
-            if (!incoming.ok) return result(incoming);
-            if (!mdn.ok) return result(mdn);
-            return { ok: true, data: { outgoing: outgoing.data, incoming: incoming.data, mdn: mdn.data } };
+            const responses = await Promise.all(CONFIG_KINDS.map((kind) => dataService.get<unknown>(`${byId(id)}/${kind}-config`)));
+            const values: Partial<Record<ConfigKind, unknown>> = {};
+            const missing: ConfigKind[] = [];
+            for (const [i, res] of responses.entries()) {
+                const kind = CONFIG_KINDS[i];
+                if (res.ok) values[kind] = res.data;
+                else if (res.error.code === "CONFIG_NOT_FOUND") missing.push(kind);
+                else return result(res);
+            }
+            return { ok: true, data: { values: values as Partial<PartnerConfigs>, missing } };
         },
 
         createPartner: async (p) => {

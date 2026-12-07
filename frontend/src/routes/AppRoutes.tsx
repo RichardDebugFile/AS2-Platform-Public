@@ -5,6 +5,7 @@ import PartnersPage from "../pages/partners/PartnersPage";
 import AuditPage from "../pages/audit/AuditPage";
 import DocumentsPage from "../pages/documents/DocumentsPage";
 import SystemPage from "../pages/system/SystemPage";
+import ServerProfilePage from "../pages/system/ServerProfilePage";
 import SmtpSettingsPage from "../pages/alerts/SmtpSettingsPage";
 import Login from "../pages/auth/Login";
 import AppLayout from "./AppLayout";
@@ -27,6 +28,7 @@ export default function AppRoutes() {
                     <Route path="/documents" element={<DocumentsPage />} />
                     <Route path="/audit" element={<AuditPage />} />
                     <Route path="/system-status" element={<SystemPage />} />
+                    <Route path="/server-profile" element={<ServerProfilePage />} />
                     <Route element={<RequireRole allowedRoles={ADMIN_ONLY} />}>
                         <Route path="/admin/users" element={<UsersPage />} />
                         <Route path="/alerts/smtp" element={<SmtpSettingsPage />} />

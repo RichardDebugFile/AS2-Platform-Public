@@ -25,4 +25,11 @@ public interface PartnerCertificateRepository extends JpaRepository<PartnerCerti
     /** Activos ya caducados: los candidatos del retiro diario. */
     @Query("select c from PartnerCertificate c join fetch c.partner where c.active = true and c.validTo <= :now")
     List<PartnerCertificate> findActiveExpired(Instant now);
+
+    @Query("""
+            select c from PartnerCertificate c join fetch c.partner p
+            where c.active = true and p.active = true and c.validTo > :now and c.validTo <= :until
+            order by c.validTo
+            """)
+    List<PartnerCertificate> findExpiring(Instant now, Instant until);
 }

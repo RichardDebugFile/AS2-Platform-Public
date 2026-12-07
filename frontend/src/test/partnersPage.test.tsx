@@ -186,6 +186,35 @@ describe("pantalla de socios", () => {
         expect(put).not.toHaveProperty("endpointUrl");
     });
 
+    it("un socio sin configuracion de salida abre sin aviso de error (AS2-142)", async () => {
+        const base = fetchMock.getMockImplementation();
+        fetchMock.mockImplementation(async (url: string, init?: RequestInit) =>
+            String(url).endsWith("/outgoing-config") && (init?.method ?? "GET") === "GET"
+                ? json(404, { code: "CONFIG_NOT_FOUND", message: "El socio p1 no tiene configuración de salida" })
+                : base!(url, init),
+        );
+        renderAs(OPERATOR);
+        await screen.findByText("SOCIO-A");
+        fireEvent.click(screen.getByRole("button", { name: "Editar" }));
+        expect(await screen.findByText("Pendiente de configurar: Salida. Complétalo en su pestaña y guarda.")).toBeInTheDocument();
+        await waitFor(() => expect(screen.getByLabelText("Carpeta de entrada")).toHaveValue("/data/partners/SOCIO-A/Incoming"));
+        expect(screen.queryByText(/No se pudo cargar la configuración del socio/)).not.toBeInTheDocument();
+    });
+
+    it("un fallo real al leer la configuracion se muestra como error", async () => {
+        const base = fetchMock.getMockImplementation();
+        fetchMock.mockImplementation(async (url: string, init?: RequestInit) =>
+            String(url).endsWith("/mdn-config") && (init?.method ?? "GET") === "GET"
+                ? json(500, { code: "INTERNAL", message: "Base de datos sin respuesta" })
+                : base!(url, init),
+        );
+        renderAs(OPERATOR);
+        await screen.findByText("SOCIO-A");
+        fireEvent.click(screen.getByRole("button", { name: "Editar" }));
+        expect(await screen.findByText("No se pudo cargar la configuración del socio: Base de datos sin respuesta")).toBeInTheDocument();
+        expect(screen.queryByText(/Pendiente de configurar/)).not.toBeInTheDocument();
+    });
+
     it("guarda la pestana de entrada con su propio PUT", async () => {
         renderAs(OPERATOR);
         await screen.findByText("SOCIO-A");

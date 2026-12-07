@@ -66,7 +66,7 @@ export interface EdiDocument {
     validationDetail: string | null;
     attributes: string | null;
     fileName: string | null;
-    partnerCopyStatus: "COPIED" | "PENDING" | null;
+    partnerCopyStatus: "COPIED" | "PENDING" | "WATCHER_MANAGED" | null;
     createdBy: string | null;
     createdAt: string;
     updatedAt: string;
@@ -90,6 +90,19 @@ export interface DocumentFilter {
     to?: string;
     messageId?: string;
     isa?: string;
+    mdn?: "MISSING" | "ERROR" | "PRESENT";
+}
+
+export interface DocumentMdn {
+    direction: Direction;
+    disposition: string;
+    receivedMic: string | null;
+    expectedMic: string | null;
+    micMatches: boolean | null;
+    signatureValid: boolean | null;
+    receivedAt: string;
+    deliveryMode: string | null;
+    deliverySucceeded: boolean | null;
 }
 
 export interface StorageStatus {
@@ -97,7 +110,7 @@ export interface StorageStatus {
     repositoryFile: boolean;
     fileName: string | null;
     partnerCopy: boolean;
-    partnerCopyStatus: "COPIED" | "PENDING" | null;
+    partnerCopyStatus: "COPIED" | "PENDING" | "WATCHER_MANAGED" | null;
 }
 
 export interface DocumentStats {
@@ -138,6 +151,8 @@ export const documentsApi = {
     search: (filter: DocumentFilter, page = 0, size = 20) =>
         dataService.get<Page<EdiDocument>>(`${BASE}/search?${searchParams(filter, page, size)}`),
     get: (id: string) => dataService.get<EdiDocument>(byId(id)),
+    mdn: (id: string) => dataService.get<DocumentMdn>(`${byId(id)}/mdn`),
+    mdnDownload: (id: string) => dataService.fileUrl(`${byId(id)}/mdn/content`),
     /** Contenido como texto (ISO-8859-1 en el servidor), para el visor. */
     payload: (id: string) => dataService.get<string>(`${byId(id)}/payload`),
     storageStatus: (id: string) => dataService.get<StorageStatus>(`${byId(id)}/storage-status`),

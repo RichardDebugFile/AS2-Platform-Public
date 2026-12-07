@@ -40,13 +40,20 @@ public class DocumentQueryService {
 
     public static final int MAX_PAGE_SIZE = 100;
     private static final String CREATED_AT = "createdAt";
+    private static final String STATUS = "status";
     private static final char LIKE_ESCAPE = '\\';
     static final int STATS_DAYS = 7;
 
     /** Filtros de busqueda; todos opcionales. Las fechas son dias completos en la zona del negocio. */
     public record Filter(String partner, Direction direction, String typeCode, DocumentStatus status, LocalDate from,
-            LocalDate to, String messageId, String isaControl) {
+            LocalDate to, String messageId, String isaControl, MdnFilter mdn) {
+        public Filter(String partner, Direction direction, String typeCode, DocumentStatus status, LocalDate from,
+                LocalDate to, String messageId, String isaControl) {
+            this(partner, direction, typeCode, status, from, to, messageId, isaControl, null);
+        }
     }
+
+    public enum MdnFilter { MISSING, ERROR, PRESENT }
 
     public record PageView<T>(List<T> content, int number, int size, long totalElements, int totalPages) {
     }
@@ -64,7 +71,8 @@ public class DocumentQueryService {
     }
 
     public record MdnView(UUID documentId, String disposition, String receivedMic, Boolean micMatches,
-            Boolean signatureValid, Instant receivedAt) {
+            Boolean signatureValid, Instant receivedAt, Direction direction, String expectedMic,
+            String deliveryMode, Boolean deliverySucceeded) {
     }
 
     private final DocumentRepository documents;
@@ -109,8 +117,37 @@ public class DocumentQueryService {
     public MdnView mdn(UUID id) {
         DocumentMdn m = mdns.findById(id)
                 .orElseThrow(() -> new DocumentNotFoundException("El documento " + id + " no tiene MDN"));
+        return mdnView(m, get(id));
+    }
+
+    public List<MdnView> recentMdns(int limit) {
+        return mdns.findAllByOrderByReceivedAtDesc(PageRequest.of(0, Math.clamp(limit, 1, MAX_PAGE_SIZE))).stream()
+                .map(mdn -> mdnView(mdn, get(mdn.getDocumentId()))).toList();
+    }
+
+    public record MdnCounts(long processed, long rejected) {
+        private MdnCounts add(MdnCounts other) {
+            return new MdnCounts(processed + other.processed(), rejected + other.rejected());
+        }
+    }
+
+    public Map<String, MdnCounts> mdnStats() {
+        Map<String, MdnCounts> stats = new TreeMap<>();
+        for (var row : mdns.countByPartnerAndDisposition()) {
+            String disposition = row.getDisposition();
+            String result = disposition.substring(disposition.indexOf(';') + 1).strip().toLowerCase(Locale.ROOT);
+            boolean processed = (result.equals("processed") || result.startsWith("processed/warning:"))
+                    && !Boolean.FALSE.equals(row.getMicMatches());
+            MdnCounts count = processed ? new MdnCounts(row.getAmount(), 0) : new MdnCounts(0, row.getAmount());
+            stats.merge(row.getPartner(), count, MdnCounts::add);
+        }
+        return stats;
+    }
+
+    private static MdnView mdnView(DocumentMdn m, Document document) {
         return new MdnView(m.getDocumentId(), m.getDisposition(), m.getReceivedMic(), m.getMicMatches(),
-                m.getSignatureValid(), m.getReceivedAt());
+                m.getSignatureValid(), m.getReceivedAt(), document.getDirection(), document.getMic(),
+                m.getDeliveryMode(), m.getDeliverySucceeded());
     }
 
     public StorageStatus storageStatus(UUID id) {
@@ -144,6 +181,21 @@ public class DocumentQueryService {
      * un rango invertido o de mas de un año se rechaza.
      */
     public Dashboard dashboard(LocalDate from, LocalDate to, Direction direction, String partner) {
+        Filter f = dashboardFilter(from, to, direction, partner);
+        List<DashboardRow> rows = documents.findBy(spec(f, false), q -> q.as(DashboardRow.class).all());
+        return Dashboard.of(f.from(), f.to(), rows, zone);
+    }
+
+    public String report(LocalDate from, LocalDate to, Direction direction, String partner) {
+        Filter filters = dashboardFilter(from, to, direction, partner);
+        int maximumRows = 50_000;
+        var rows = documents.findBy(spec(filters, false), q -> q.sortBy(Sort.by(CREATED_AT, "id"))
+                .limit(maximumRows + 1).all());
+        if (rows.size() > maximumRows) throw new IllegalArgumentException("Acorte el periodo para exportar hasta 50 000 documentos");
+        return DocumentReportCsv.write(rows);
+    }
+
+    private Filter dashboardFilter(LocalDate from, LocalDate to, Direction direction, String partner) {
         LocalDate last = to != null ? to : LocalDate.now(clock.withZone(zone));
         LocalDate first = from != null ? from : last.minusDays(STATS_DAYS - 1L);
         if (first.isAfter(last)) {
@@ -152,9 +204,7 @@ public class DocumentQueryService {
         if (first.plusDays(DASHBOARD_MAX_DAYS).isBefore(last)) {
             throw new IllegalArgumentException("El rango no puede superar " + DASHBOARD_MAX_DAYS + " dias");
         }
-        Filter f = new Filter(partner, direction, null, null, first, last, null, null);
-        List<DashboardRow> rows = documents.findBy(spec(f, false), q -> q.as(DashboardRow.class).all());
-        return Dashboard.of(first, last, rows, zone);
+        return new Filter(partner, direction, null, null, first, last, null, null);
     }
 
     private static Map<String, Long> counts(List<Object[]> rows) {
@@ -185,8 +235,19 @@ public class DocumentQueryService {
                 addEqual(p, cb, root, "isaControl", text(f.isaControl()));
             }
             addEqual(p, cb, root, "direction", f.direction());
-            addEqual(p, cb, root, "status", f.status());
+            addEqual(p, cb, root, STATUS, f.status());
             addEqual(p, cb, root, "typeCode", text(f.typeCode()));
+            if (f.mdn() != null) {
+                var receipts = query.subquery(UUID.class);
+                var mdn = receipts.from(DocumentMdn.class);
+                receipts.select(mdn.get("documentId")).where(cb.equal(mdn.get("documentId"), root.get("id")));
+                p.add(switch (f.mdn()) {
+                    case MISSING -> cb.not(cb.exists(receipts));
+                    case ERROR -> cb.or(cb.equal(root.get(STATUS), DocumentStatus.MDN_FAILED),
+                            cb.equal(root.get(STATUS), DocumentStatus.SEND_FAILED));
+                    case PRESENT -> cb.exists(receipts);
+                });
+            }
             if (f.from() != null) {
                 p.add(cb.greaterThanOrEqualTo(root.get(CREATED_AT), f.from().atStartOfDay(zone).toInstant()));
             }

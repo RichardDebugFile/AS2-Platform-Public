@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import CertificatesPanel from "./CertificatesPanel";
 import PartnerDocumentTypesPanel from "./PartnerDocumentTypesPanel";
 import FoldersPanel from "./FoldersPanel";
+import PartnerTestPanel from "./PartnerTestPanel";
 import { FIELD_TAB, NEW_PARTNER, editableFields, endpointPreview } from "./partnerForm";
 import {
     usePartnersStore,
@@ -38,6 +39,7 @@ export default function PartnerDrawer({ partner, readOnly, isAdmin = false, onCl
     const [mdnForm] = Form.useForm<PartnerConfigs["mdn"]>();
     const [saving, setSaving] = useState(false);
     const [configError, setConfigError] = useState<string | null>(null);
+    const [missingConfigs, setMissingConfigs] = useState<ConfigKind[]>([]);
     const [tab, setTab] = useState("general");
     const values = Form.useWatch([], form) ?? {};
     const sendingMode = Form.useWatch("sendingMode", outgoingForm);
@@ -57,9 +59,12 @@ export default function PartnerDrawer({ partner, readOnly, isAdmin = false, onCl
                 setConfigError(res.message);
                 return;
             }
-            outgoingForm.setFieldsValue(res.data.outgoing);
-            incomingForm.setFieldsValue(res.data.incoming);
-            mdnForm.setFieldsValue(res.data.mdn);
+            const { values, missing } = res.data;
+            setConfigError(null);
+            setMissingConfigs(missing);
+            if (values.outgoing) outgoingForm.setFieldsValue(values.outgoing);
+            if (values.incoming) incomingForm.setFieldsValue(values.incoming);
+            if (values.mdn) mdnForm.setFieldsValue(values.mdn);
         });
     }, [partner, outgoingForm, incomingForm, mdnForm, getConfigs]);
 
@@ -411,6 +416,8 @@ export default function PartnerDrawer({ partner, readOnly, isAdmin = false, onCl
               { key: "outgoing", label: t("drawer.tabs.outgoing"), children: outgoing, forceRender: true },
               { key: "incoming", label: t("drawer.tabs.incoming"), children: incoming, forceRender: true },
               { key: "mdn", label: t("drawer.tabs.mdn"), children: mdn, forceRender: true },
+              { key: "test", label: t("diagnostics.tab", { ns: "common" }),
+                children: <PartnerTestPanel partner={partner} canEdit={!readOnly} isAdmin={isAdmin} /> },
               {
                   key: "folders",
                   label: t("drawer.tabs.folders"),
@@ -453,6 +460,14 @@ export default function PartnerDrawer({ partner, readOnly, isAdmin = false, onCl
             {!editing && <Alert type="info" showIcon style={{ marginBottom: 16 }} message={t("drawer.foldersHint")} />}
             {configError && (
                 <Alert type="error" showIcon style={{ marginBottom: 16 }} message={t("drawer.loadError", { message: configError })} />
+            )}
+            {!configError && missingConfigs.length > 0 && (
+                <Alert
+                    type="info"
+                    showIcon
+                    style={{ marginBottom: 16 }}
+                    message={t("drawer.missingConfig", { sections: missingConfigs.map((k) => t(`drawer.tabs.${k}`)).join(", ") })}
+                />
             )}
             {/* Los datos del socio son un formulario (sin <form> propio para no anidar los de cada
                 configuracion, que se guardan en su pestana). */}

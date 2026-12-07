@@ -15,15 +15,18 @@ import edi.as2adapter.partner.PartnerCertificates;
 import edi.as2adapter.partner.PartnerDirectory;
 import edi.as2adapter.partner.PartnerDirectory.Agreement;
 import java.net.URI;
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import org.springframework.stereotype.Service;
 
 @Service
 public class InboundService {
 
     private static final String PROCESSED = "processed";
+    private static final String ASYNC = "ASYNC";
     private static final String ERROR = "processed/Error: ";
     private static final String PROCESSING_ERROR = "unexpected-processing-error";
     private static final String RECEIVE_FAILED = "DOCUMENT_RECEIVE_FAILED";
@@ -97,7 +100,7 @@ public class InboundService {
         }
         Runnable ack = stored.duplicate() || testMode ? null
                 : followUp.acknowledgment(agreement, request.messageId(), document.typeCode(), message.payload());
-        return reply(agreement, request, plan, PROCESSED, mic, ack);
+        return reply(agreement, request, plan, PROCESSED, mic, ack, testMode ? null : document.id());
     }
 
     private boolean authenticate(Agreement agreement, InboundMessage message, String messageId) {
@@ -114,16 +117,27 @@ public class InboundService {
 
     private Result failure(Agreement agreement, Request request, ReceiptPlan plan, String reason, String event) {
         audit.publish(new AuditEvent(event, "FAILURE", agreement.partner().as2Name(), request.messageId(), reason));
-        return reply(agreement, request, plan, ERROR + reason, null, null);
+        return reply(agreement, request, plan, ERROR + reason, null, null, null);
     }
 
-    private Result reply(Agreement agreement, Request request, ReceiptPlan plan, String disposition, String mic, Runnable ack) {
+    private Result reply(Agreement agreement, Request request, ReceiptPlan plan, String disposition, String mic,
+                         Runnable ack, UUID documentId) {
         if (!plan.requested()) return new Result(null, null, ack);
         var body = MdnWriter.write(new MdnWriter.Report(identity.as2Id(), request.messageId(), disposition, mic,
                 plan.algorithm()), plan.signed() ? identity.get() : null);
-        if (plan.asyncUrl() == null) return new Result(body, null, ack);
-        Runnable asyncPost = () -> followUp.postMdn(plan.asyncUrl(), agreement, identity.as2Id(), request.from(),
-                request.messageId(), body);
+        String raw = "Content-Type: " + body.contentType() + "\r\n\r\n"
+                + new String(body.content(), StandardCharsets.ISO_8859_1);
+        var receipt = new As2Documents.Receipt(disposition, mic, null, null, raw);
+        if (plan.asyncUrl() == null) {
+            followUp.recordMdn(documentId, agreement, request.messageId(), receipt, "SYNC", null);
+            return new Result(body, null, ack);
+        }
+        followUp.recordMdn(documentId, agreement, request.messageId(), receipt, ASYNC, null);
+        Runnable asyncPost = () -> {
+            boolean delivered = followUp.postMdn(plan.asyncUrl(), agreement, identity.as2Id(), request.from(),
+                    request.messageId(), body);
+            followUp.recordMdn(documentId, agreement, request.messageId(), receipt, ASYNC, delivered);
+        };
         return new Result(null, asyncPost, ack);
     }
 
@@ -142,7 +156,7 @@ public class InboundService {
     private static URI asyncTarget(Request request, Agreement agreement) {
         var mdn = agreement.mdn();
         var partner = agreement.partner();
-        if (!"ASYNC".equals(mdn == null ? partner.mdnMode() : mdn.deliveryMode())) return null;
+        if (!ASYNC.equals(mdn == null ? partner.mdnMode() : mdn.deliveryMode())) return null;
         URI configured = OutboundService.endpoint(mdn == null ? partner.mdnReceiptUrl() : mdn.asyncMdnUrl());
         if (request.deliveryOption() != null && !configured.equals(OutboundService.endpoint(request.deliveryOption()))) {
             throw new IllegalArgumentException("La URL de acuse no coincide con el acuerdo del socio");

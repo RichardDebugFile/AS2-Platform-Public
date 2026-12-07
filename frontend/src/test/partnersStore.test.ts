@@ -65,13 +65,25 @@ describe("store de socios", () => {
     it("lee las tres configuraciones juntas", async () => {
         fetchMock.mockImplementation(async (url: string) => json(200, { url }));
         const res = await usePartnersStore.getState().getConfigs("p1");
-        expect(res.ok && Object.keys(res.data)).toEqual(["outgoing", "incoming", "mdn"]);
+        expect(res.ok && Object.keys(res.data.values)).toEqual(["outgoing", "incoming", "mdn"]);
+        expect(res.ok && res.data.missing).toEqual([]);
         expect(calls().map((c) => c.url.split("/p1/")[1])).toEqual(["outgoing-config", "incoming-config", "mdn-config"]);
     });
 
-    it("si falla una configuracion, devuelve su error", async () => {
+    it("una configuracion que todavia no existe queda pendiente, no es un error (AS2-142)", async () => {
         fetchMock.mockImplementation(async (url: string) =>
-            String(url).endsWith("mdn-config") ? json(404, { code: "CONFIG_NOT_FOUND", message: "Sin MDN" }) : json(200, {}),
+            String(url).endsWith("outgoing-config")
+                ? json(404, { code: "CONFIG_NOT_FOUND", message: "El socio p1 no tiene configuración de salida" })
+                : json(200, { url }),
+        );
+        const res = await usePartnersStore.getState().getConfigs("p1");
+        expect(res.ok && res.data.missing).toEqual(["outgoing"]);
+        expect(res.ok && Object.keys(res.data.values)).toEqual(["incoming", "mdn"]);
+    });
+
+    it("cualquier otro fallo de una configuracion devuelve su error", async () => {
+        fetchMock.mockImplementation(async (url: string) =>
+            String(url).endsWith("mdn-config") ? json(500, { code: "INTERNAL", message: "Sin MDN" }) : json(200, {}),
         );
         expect(await usePartnersStore.getState().getConfigs("p1")).toEqual({ ok: false, message: "Sin MDN" });
     });

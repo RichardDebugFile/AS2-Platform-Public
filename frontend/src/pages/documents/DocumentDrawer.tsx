@@ -7,6 +7,7 @@ import { describeElements, splitX12, type EdiSegment } from "../../utils/ediPars
 import { formatDateTime } from "../../utils/dateTime";
 import As2TestSend from "./As2TestSend";
 import As2PartnerSend from "./As2PartnerSend";
+import DocumentMdnPanel from "./DocumentMdnPanel";
 import { StatusTag } from "./documentTags";
 
 interface Props {
@@ -162,7 +163,7 @@ export default function DocumentDrawer({ doc, canSend, canDelete, onClose, onDel
                     )}
                 </Descriptions.Item>
                 <Descriptions.Item label={t("repository.detail.storageRows.partnerCopy")}>
-                    {storage && (
+                    {doc.partnerCopyStatus === "WATCHER_MANAGED" ? t("repository.copy.WATCHER_MANAGED") : storage && (
                         <Presence ok={storage.partnerCopy} yes={t("repository.detail.present")} no={t("repository.detail.missing")} />
                     )}
                 </Descriptions.Item>
@@ -206,6 +207,7 @@ export default function DocumentDrawer({ doc, canSend, canDelete, onClose, onDel
                     { key: "summary", label: t("repository.detail.summary"), children: summary },
                     { key: "content", label: t("repository.detail.content"), children: segmentTable },
                     { key: "storage", label: t("repository.detail.storage"), children: storageView },
+                    { key: "mdn", label: "MDN", children: <DocumentMdnPanel key={doc.id} id={doc.id} /> },
                 ]}
             />
         </Drawer>

@@ -221,6 +221,39 @@
       "name": "Motor AS2 (prueba)",
       "item": [
         {
+          "name": "Estado del envío automático",
+          "request": { "method": "GET", "url": "{{host}}/api/as2/filewatcher/status" },
+          "event": [{
+            "listen": "test",
+            "script": {
+              "type": "text/javascript",
+              "exec": [
+                "pm.test('El estado del FileWatcher incluye modo y socios', () => {",
+                "  pm.response.to.have.status(200);",
+                "  const data = pm.response.json();",
+                "  pm.expect(data.enabled).to.be.a('boolean');",
+                "  pm.expect(data.mode).to.be.oneOf(['DYNAMIC', 'EXPLICIT']);",
+                "  pm.expect(data.partners).to.be.an('array');",
+                "});"
+              ]
+            }
+          }]
+        },
+        {
+          "name": "Certificado público del servidor HTTPS",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": { "type": "text/javascript", "exec": ["if (!pm.variables.get('host').startsWith('https://')) pm.execution.skipRequest();"] }
+            },
+            {
+              "listen": "test",
+              "script": { "type": "text/javascript", "exec": ["pm.test('certificado TLS público y vigente', () => { pm.response.to.have.status(200); const cert = pm.response.json(); pm.expect(cert.pem).to.include('BEGIN CERTIFICATE'); pm.expect(cert.pem).not.to.include('PRIVATE KEY'); pm.expect(new Date(cert.validTo).getTime()).to.be.above(Date.now()); });"] }
+            }
+          ],
+          "request": { "method": "GET", "url": "{{host}}/api/as2/certificate/tls" }
+        },
+        {
           "name": "Envío de un 850 con ADMIN",
           "request": {
             "method": "POST",

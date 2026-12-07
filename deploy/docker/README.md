@@ -3,6 +3,36 @@
 La plataforma corre en contenedores con Docker Compose. Se valida primero en local y el mismo
 `docker-compose.yml` se usa luego en el servidor.
 
+El tablero (HU-20) usa `GET /api/dashboard`. El gateway agrega documentos y directorio de socios
+con un tiempo máximo de ocho segundos por fuente (`gateway.dashboard.timeout-ms`). Si una fuente
+falla, la respuesta incluye `unavailable` con su nombre. `GET /api/documents/report.csv` exporta
+el rango y socio seleccionados como CSV UTF-8 con BOM.
+
+### Envío automático desde carpetas (HU-19)
+
+El adaptador sondea `Outgoing` cada 10 s y espera 5 s sin cambios antes de reservar un archivo.
+En modo dinámico, renueva cada 60 s los socios habilitados y con carpeta disponible. El modo
+por filtro usa un patrón de nombre como `*.edi`. Pide un MDN
+síncrono firmado con MIC coincidente. Solo archiva envíos con disposición `processed`; los demás
+quedan en `Error` junto con un archivo `.error.txt` con fecha y motivo. Si el proceso se interrumpe
+durante un envío, el archivo reservado aparece en Outgoing para que el operador compruebe el
+resultado en el repositorio antes de reintentar.
+
+La migración V5 identifica las copias gestionadas por el FileWatcher. El recuperador del repositorio
+omite esos documentos para que solo se muevan después de evaluar el MDN.
+
+| Variable | Valor predeterminado |
+|---|---|
+| `AS2_FILEWATCHER_ENABLED` | `true` |
+| `AS2_FILEWATCHER_PARTNERS` | Vacío para descubrimiento dinámico. Los laboratorios pueden usar una lista separada por comas. |
+| `AS2_FILEWATCHER_POLL_MS` | `10000` |
+| `AS2_FILEWATCHER_STABLE_MS` | `5000` |
+| `AS2_FILEWATCHER_MAX_BYTES` | `10485760` |
+
+En Socios → Carpetas se consultan contadores, archivos y descargas. ADMIN y OPERATOR pueden
+subir un X12 válido a un socio vigilado. El adaptador comparte la raíz de socios y el montaje
+ERP de los otros servicios.
+
 | Servicio | Qué es | Puertos publicados |
 |---|---|---|
 | `proxy` | nginx: TLS, redirección HTTP→HTTPS, consola web y proxy hacia el gateway | 80, 443 |
@@ -146,6 +176,14 @@ El workflow `Docker` de GitHub Actions levanta el stack completo con el perfil `
 cambio de `deploy/docker/` o de una colección.
 
 ## API con Newman
+
+El envío con MDN asíncrono usa el callback público `/internal/as2/mdn-callback`. El adaptador comprueba
+la firma con el certificado del socio antes de registrar el resultado. Si la dirección pública del
+callback difiere de `AS2_PUBLIC_URL`, configúrela con `AS2_MDN_CALLBACK_URL`.
+
+La consola ofrece el perfil público del servidor AS2. `AS2_PUBLIC_URL` permite indicar la URL que
+se entrega a los socios y `AS2_PUBLIC_TLS_URL` la dirección HTTPS que consulta el adaptador para
+mostrar el certificado público. En Compose se consulta el proxy interno por defecto.
 
 Con la plataforma levantada (`COMPOSE_PROFILES=demo ./start.sh`), desde la raíz del repositorio y
 con la contraseña del administrador de `.env`:

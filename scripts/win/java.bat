@@ -5,7 +5,7 @@ rem habituales y el PATH.
 rem Cada candidato se prueba con "java -version": los JAR estan compilados para Java 25.
 rem Uso: call scripts\win\java.bat   (errorlevel 1 si no hay Java 25)
 set "JAVA="
-rem start.bat ya lo busco y lo pasa en AS2_JAVA a cada ventana: no se vuelve a buscar.
+rem AS2_JAVA permite reutilizar una ruta ya resuelta en la misma sesion.
 if not defined AS2_JAVA goto :buscar
 if not exist "%AS2_JAVA%" goto :buscar
 set "JAVA=%AS2_JAVA%"
@@ -37,12 +37,7 @@ exit /b 1
 if not exist "%~1" exit /b 0
 set "AS2_JMAJOR=0"
 rem Archivo propio de esta ventana: varias ventanas pueden buscar a la vez.
-rem %RANDOM% se repite en ventanas abiertas en el mismo segundo: se le suma la hora con centesimas.
-set "AS2_T=%TIME::=%"
-set "AS2_T=%AS2_T:,=%"
-set "AS2_T=%AS2_T:.=%"
-set "AS2_T=%AS2_T: =0%"
-set "AS2_JVER=%TEMP%\as2-java-%AS2_T%-%RANDOM%.txt"
+set "AS2_JVER=%TEMP%\as2-java-%RANDOM%-%RANDOM%-%RANDOM%.txt"
 "%~1" -version 2>"%AS2_JVER%" >nul
 for /f "usebackq tokens=3" %%V in (`findstr /i /c:" version " "%AS2_JVER%"`) do (
   for /f "delims=." %%M in ("%%~V") do set "AS2_JMAJOR=%%M"

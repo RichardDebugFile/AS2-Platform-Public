@@ -429,6 +429,13 @@
       "name": "Repositorio",
       "item": [
         {
+          "name": "Buscar documentos con MDN",
+          "event": [
+            { "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('página de documentos con acuse', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().content).to.be.an('array'); });"] } }
+          ],
+          "request": { "method": "GET", "url": "{{host}}/api/documents/search?mdn=PRESENT" }
+        },
+        {
           "name": "Registrar 850 entrante",
           "request": {
             "method": "POST",
@@ -1083,6 +1090,23 @@
           ]
         }
       ]
+    },
+    {
+      "name": "Exportación del reporte de documentos",
+      "request": { "method": "GET", "url": "{{host}}/api/documents/report.csv" },
+      "event": [{
+        "listen": "test",
+        "script": {
+          "type": "text/javascript",
+          "exec": [
+            "pm.test('Descarga CSV con encabezado del reporte', () => {",
+            "  pm.response.to.have.status(200);",
+            "  pm.expect(pm.response.headers.get('Content-Disposition')).to.include('documentos-edi.csv');",
+            "  pm.expect(pm.response.text()).to.include('fecha_utc,socio,direccion');",
+            "});"
+          ]
+        }
+      }]
     },
     {
       "name": "Permisos (AUDITOR)",

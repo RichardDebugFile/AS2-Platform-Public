@@ -26,7 +26,10 @@ export const ADMIN_ONLY: readonly Role[] = ["ADMIN"];
  */
 export const MENU: MenuSection[] = [
     { key: "operation", label: "nav.operation", entries: [{ path: "/dashboard", label: "nav.home" }] },
-    { key: "partners", label: "nav.partnersGroup", entries: [{ path: "/partners", label: "nav.partners" }] },
+    { key: "partners", label: "nav.partnersGroup", entries: [
+        { path: "/partners", label: "nav.partners" },
+        { path: "/server-profile", label: "diagnostics.profile" },
+    ] },
     { key: "documents", label: "nav.documentsGroup", entries: [{ path: "/documents", label: "nav.documents" }] },
     // Alertas (HU-21): por ahora solo la configuracion del correo (AS2-106), que es de ADMIN.
     {

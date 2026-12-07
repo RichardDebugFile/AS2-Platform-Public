@@ -47,6 +47,7 @@
     "saved": "Cambios guardados",
     "foldersHint": "Al registrar el socio se crean sus configuraciones de salida, entrada y MDN con las carpetas por defecto; puede ajustarlas después en sus pestañas.",
     "loadError": "No se pudo cargar la configuración del socio: {{message}}",
+    "missingConfig": "Pendiente de configurar: {{sections}}. Complétalo en su pestaña y guarda.",
     "tabs": {
       "general": "Datos",
       "connection": "Conexión",
@@ -127,6 +128,17 @@
     "KEEP": "Dejar en la carpeta",
     "SIGNED": "Firmado",
     "UNSIGNED": "Sin firma"
+  },
+  "watcher": {
+    "title": "Archivos del socio",
+    "enabled": "Envío automático activo",
+    "disabled": "Envío automático inactivo",
+    "folder": "Carpeta de archivos",
+    "refresh": "Actualizar archivos",
+    "upload": "Subir para enviar",
+    "empty": "La carpeta está vacía",
+    "processing": "Archivo reservado por el ciclo de envío",
+    "download": "Descargar"
   },
   "folders": {
     "state": "Etapa",

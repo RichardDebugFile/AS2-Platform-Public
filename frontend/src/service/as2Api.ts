@@ -27,7 +27,35 @@ export interface SendResult {
     reason: string | null;
 }
 
+export interface PresentedCertificate {
+    subject: string;
+    issuer: string;
+    validFrom: string;
+    validTo: string;
+    fingerprintSha256: string;
+    pem: string;
+}
+
+export interface PartnerPing {
+    reachable: boolean;
+    httpStatus: number | null;
+    elapsedMs: number;
+    problem: string | null;
+}
+
+export interface ServerProfile {
+    as2Id: string;
+    url: string;
+    certificate: PresentedCertificate;
+}
+
 export const as2Api = {
+    ping: (partner: string) => dataService.post<PartnerPing>(`/as2/partner-ping?${new URLSearchParams({ partner })}`),
+    partnerTls: (partner: string) => dataService.get<PresentedCertificate[]>(`/as2/partner-tls?${new URLSearchParams({ partner })}`),
+    testPartner: (partner: string, confirmProduction: boolean) =>
+        dataService.post<SendResult>(`/as2/partner-test?${new URLSearchParams({ partner, confirmProduction: String(confirmProduction) })}`),
+    serverProfile: () => dataService.get<ServerProfile>("/as2/certificate/info"),
+    publicTls: () => dataService.get<PresentedCertificate>("/as2/certificate/tls"),
     send: (partner: string, content: string, fileName: string) =>
         dataService.postText<SendResult>(`/as2/send?${new URLSearchParams({ partner, fileName }).toString()}`, content),
     /**

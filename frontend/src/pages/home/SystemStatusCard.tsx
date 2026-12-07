@@ -1,43 +1,15 @@
 import { ReloadOutlined } from "@ant-design/icons";
 import { Alert, Badge, Button, Card, List, Typography } from "antd";
-import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { dashboardApi, type ServiceStatus, type SystemStatus } from "../../service/dashboardApi";
-import type { ApiResponse } from "../../service/dataService";
+import type { ServiceStatus } from "../../service/dashboardApi";
+import { useSystemStatus } from "../../store/systemStatusStore";
 import { formatDateTime } from "../../utils/dateTime";
 import { healthLevel, KNOWN_HEALTH } from "../system/serviceHealth";
-
-/** Cada cuanto se vuelve a consultar la salud de los servicios. */
-export const STATUS_REFRESH_MS = 30_000;
-
 
 /** Estado del sistema (HU-20): un renglon por servicio, con su latencia. */
 export default function SystemStatusCard() {
     const { t, i18n } = useTranslation("common");
-    const [data, setData] = useState<SystemStatus | null>(null);
-    const [error, setError] = useState<string | null>(null);
-    const [loading, setLoading] = useState(true);
-
-    const apply = useCallback((r: ApiResponse<SystemStatus>) => {
-        setLoading(false);
-        if (r.ok) {
-            setData(r.data);
-            setError(null);
-        } else {
-            setError(r.error.message);
-        }
-    }, []);
-
-    const refresh = useCallback(() => {
-        setLoading(true);
-        void dashboardApi.systemStatus().then(apply);
-    }, [apply]);
-
-    useEffect(() => {
-        void dashboardApi.systemStatus().then(apply);
-        const id = globalThis.setInterval(() => void dashboardApi.systemStatus().then(apply), STATUS_REFRESH_MS);
-        return () => globalThis.clearInterval(id);
-    }, [apply]);
+    const { data, error, loading, refresh } = useSystemStatus();
 
     const label = (s: ServiceStatus) => (KNOWN_HEALTH.has(s.status) ? t(`home.system.status.${s.status}`) : s.status);
 
@@ -46,7 +18,7 @@ export default function SystemStatusCard() {
             size="small"
             title={t("home.system.title")}
             extra={
-                <Button size="small" icon={<ReloadOutlined />} loading={loading} onClick={refresh}>
+                <Button size="small" icon={<ReloadOutlined />} loading={loading} onClick={() => void refresh(true)}>
                     {t("home.system.refresh")}
                 </Button>
             }

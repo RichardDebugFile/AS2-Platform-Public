@@ -47,6 +47,7 @@
     "saved": "Changes saved",
     "foldersHint": "Registering the partner creates its outgoing, incoming and MDN configuration with the default folders; you can adjust them later in their tabs.",
     "loadError": "The partner configuration could not be loaded: {{message}}",
+    "missingConfig": "Not configured yet: {{sections}}. Fill it in on its tab and save.",
     "tabs": {
       "general": "Details",
       "connection": "Connection",
@@ -127,6 +128,17 @@
     "KEEP": "Leave in the folder",
     "SIGNED": "Signed",
     "UNSIGNED": "Unsigned"
+  },
+  "watcher": {
+    "title": "Partner files",
+    "enabled": "Automatic sending enabled",
+    "disabled": "Automatic sending disabled",
+    "folder": "File folder",
+    "refresh": "Refresh files",
+    "upload": "Upload to send",
+    "empty": "This folder is empty",
+    "processing": "File reserved by the sending cycle",
+    "download": "Download"
   },
   "folders": {
     "state": "Stage",

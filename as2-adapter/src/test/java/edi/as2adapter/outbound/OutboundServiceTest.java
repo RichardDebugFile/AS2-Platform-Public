@@ -9,6 +9,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.sun.net.httpserver.HttpsConfigurator;
+import com.sun.net.httpserver.HttpServer;
 import com.sun.net.httpserver.HttpsServer;
 import edi.as2adapter.as2.As2Identity;
 import edi.as2adapter.as2.LocalIdentity;
@@ -137,14 +138,55 @@ class OutboundServiceTest {
     }
 
     @Test
-    void rechazaUnAcuseAsincronoAntesDeRegistrarElEnvio() {
-        var partner = new PartnerDirectory.Partner(partnerId, "SOCIO", null, "https://socio.example/as2",
-                "RSA_SHA256", "AES256", "SHA256", 2, 5, true, true, "ASYNC", null, true, true);
-        when(partners.find("SOCIO")).thenReturn(new PartnerDirectory.Agreement(partner, null, null));
+    void exigeMdnSincronoFirmadoParaElEnvioAutomatico() throws Exception {
+        var peer = SimulatedPartner.start(PEER, LOCAL.certificate(), new AtomicReference<>("processed"),
+                new AtomicReference<>());
+        try {
+            var partner = new PartnerDirectory.Partner(partnerId, "SOCIO", null,
+                    "http://127.0.0.1:" + peer.getAddress().getPort() + "/as2",
+                    "RSA_SHA256", "AES256", "SHA256", 2, 5, true, false, "ASYNC", null, false, true);
+            when(partners.find("SOCIO")).thenReturn(new PartnerDirectory.Agreement(partner, null, null));
+            when(documents.ingestWatched(eq("SOCIO"), eq(X12), any())).thenReturn(new As2Documents.Ingested("CREATED",
+                    new As2Documents.Document(documentId, "CREATED", "850", "SOCIO", "OUTBOUND")));
 
-        assertThatThrownBy(() -> service.send("SOCIO", X12, "orden.edi", "operador"))
-                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("MDN síncrono");
-        org.mockito.Mockito.verifyNoInteractions(documents);
+            var result = service.sendWatched("SOCIO", X12, "orden.edi");
+
+            assertThat(result.status()).isEqualTo("MDN_RECEIVED");
+            var completion = ArgumentCaptor.forClass(As2Documents.Result.class);
+            verify(documents).complete(eq(documentId), completion.capture());
+            assertThat(completion.getValue().receipt().signatureValid()).isTrue();
+            assertThat(completion.getValue().receipt().micMatches()).isTrue();
+        } finally {
+            peer.stop(0);
+        }
+    }
+
+    @Test
+    void registraPendienteAntesDelCallbackAsincrono() throws Exception {
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        var callback = new AtomicReference<String>();
+        server.createContext("/as2", exchange -> {
+            callback.set(exchange.getRequestHeaders().getFirst("Receipt-Delivery-Option"));
+            exchange.getRequestBody().transferTo(java.io.OutputStream.nullOutputStream());
+            byte[] transportAck = "Entrega aceptada".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+            try (exchange) {
+                exchange.sendResponseHeaders(200, transportAck.length);
+                exchange.getResponseBody().write(transportAck);
+            }
+        });
+        server.start();
+        try {
+            var partner = new PartnerDirectory.Partner(partnerId, "SOCIO", null,
+                    "http://127.0.0.1:" + server.getAddress().getPort() + "/as2",
+                    "RSA_SHA256", "AES256", "SHA256", 2, 5, true, true, "ASYNC", null, true, true);
+            when(partners.find("SOCIO")).thenReturn(new PartnerDirectory.Agreement(partner, null, null));
+            var result = service.send("SOCIO", X12, "orden.edi", "operador");
+            assertThat(result.status()).isEqualTo("MDN_PENDING");
+            assertThat(callback.get()).isEqualTo("https://localhost/internal/as2/mdn-callback");
+            verify(documents).complete(documentId, new As2Documents.Result("MDN_PENDING", null, null));
+        } finally {
+            server.stop(0);
+        }
     }
 
     private static PartnerDirectory.Certificate certificate(X509Certificate x509, boolean preferred) throws Exception {

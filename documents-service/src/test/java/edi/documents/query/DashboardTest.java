@@ -10,6 +10,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
 class DashboardTest {
@@ -20,6 +21,16 @@ class DashboardTest {
 
     private record Row(String partnerAs2Name, Direction direction, DocumentStatus status, Instant createdAt)
             implements DashboardRow {
+        @Override
+        public UUID getId() {
+            return UUID.nameUUIDFromBytes((partnerAs2Name + createdAt).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        }
+
+        @Override
+        public String getTypeCode() {
+            return "850";
+        }
+
         @Override
         public String getPartnerAs2Name() {
             return partnerAs2Name;
@@ -76,6 +87,12 @@ class DashboardTest {
         assertThat(d.successRate()).isEqualTo(66.7);
         assertThat(d.byDirection()).containsEntry("OUTBOUND", 2L).containsEntry("INBOUND", 3L);
         assertThat(d.byStatus()).containsEntry("MDN_RECEIVED", 1L).containsEntry("DUPLICATE", 1L);
+        assertThat(d.byType()).containsEntry("850", 5L);
+        assertThat(d.mdnRate()).isEqualTo(100.0);
+        assertThat(d.recentErrors()).singleElement().satisfies(error -> {
+            assertThat(error.partner()).isEqualTo("SOCIO-A");
+            assertThat(error.status()).isEqualTo(DocumentStatus.SEND_FAILED);
+        });
 
         // El socio no distingue mayusculas; el de mas trafico va primero.
         assertThat(d.byPartner()).containsExactly(

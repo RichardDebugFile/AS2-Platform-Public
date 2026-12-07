@@ -47,14 +47,35 @@ public class PartnerDirectory {
         }
     }
 
+    public List<String> watchedPartners() {
+        try {
+            var result = http.get().uri("/internal/partners/filewatcher-enabled").retrieve()
+                    .body(new ParameterizedTypeReference<List<String>>() {});
+            return result == null ? List.of() : result;
+        } catch (RestClientException e) {
+            throw new As2Exception("No se pudo consultar los socios con envío automático", e);
+        }
+    }
+
     public record Agreement(Partner partner, Outgoing outgoing, Receipt mdn) {}
 
     public record Partner(UUID id, String as2Name, String partnerAs2Name, String endpointUrl, String signingAlgorithm,
                           String encryptionAlgorithm, String micAlgorithm, Integer connectionTimeoutSeconds,
                           Integer readTimeoutSeconds, boolean requestMdn, boolean requestSignedMdn, String mdnMode,
-                          String mdnReceiptUrl, boolean validateSignature, boolean validateMic) {}
+                          String mdnReceiptUrl, boolean validateSignature, boolean validateMic, String folderState) {
 
-    public record Outgoing(String signingAlgorithm, String encryptionAlgorithm, String mimeType, boolean compression) {}
+        public Partner(UUID id, String as2Name, String partnerAs2Name, String endpointUrl, String signingAlgorithm,
+                       String encryptionAlgorithm, String micAlgorithm, Integer connectionTimeoutSeconds,
+                       Integer readTimeoutSeconds, boolean requestMdn, boolean requestSignedMdn, String mdnMode,
+                       String mdnReceiptUrl, boolean validateSignature, boolean validateMic) {
+            this(id, as2Name, partnerAs2Name, endpointUrl, signingAlgorithm, encryptionAlgorithm, micAlgorithm,
+                    connectionTimeoutSeconds, readTimeoutSeconds, requestMdn, requestSignedMdn, mdnMode, mdnReceiptUrl,
+                    validateSignature, validateMic, null);
+        }
+    }
+
+    public record Outgoing(String signingAlgorithm, String encryptionAlgorithm, String mimeType, boolean compression,
+                           String sendingMode, String filenameFilter) {}
 
     public record Receipt(String receiptType, String deliveryMode, String asyncMdnUrl) {}
 

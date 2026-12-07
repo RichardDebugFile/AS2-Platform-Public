@@ -1,4 +1,26 @@
 {
+  "mdn": {
+    "filter": "MDN status",
+    "filters": {
+      "MISSING": "No MDN",
+      "ERROR": "MDN error",
+      "PRESENT": "With MDN"
+    },
+    "missing": "No MDN has been recorded for this document.",
+    "unknown": "Unavailable",
+    "yes": "Yes",
+    "no": "No",
+    "emitted": "MDN sent",
+    "received": "MDN received",
+    "disposition": "Disposition",
+    "mode": "Mode",
+    "expected": "Expected MIC",
+    "actual": "MDN MIC",
+    "match": "MIC matches",
+    "signature": "Valid signature",
+    "delivery": "Delivery confirmed",
+    "download": "Download MDN"
+  },
   "title": "EDI documents",
   "tabs": {
     "viewer": "X12 viewer",
@@ -158,7 +180,8 @@
     },
     "copy": {
       "COPIED": "Copied to partner",
-      "PENDING": "Copy pending"
+      "PENDING": "Copy pending",
+      "WATCHER_MANAGED": "Managed by automatic sending"
     },
     "columns": {
       "createdAt": "Date",

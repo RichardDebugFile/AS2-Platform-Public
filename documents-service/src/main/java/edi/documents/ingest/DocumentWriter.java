@@ -71,7 +71,7 @@ public class DocumentWriter {
     }
 
     @Transactional
-    public Stored create(IngestCommand c, String user) {
+    public Stored create(IngestCommand c, String user, PartnerCopyStatus copyStatus) {
         String partner = SafeNames.folder(c.partner());
         if (c.direction() == null) {
             throw new IllegalArgumentException("Falta la direccion (INBOUND u OUTBOUND)");
@@ -100,6 +100,7 @@ public class DocumentWriter {
         Instant now = clock.instant();
 
         Document d = new Document(UUID.randomUUID(), partner, c.direction(), messageId, now);
+        d.partnerCopy(null, copyStatus, now);
         d.describe(x12.typeCode(), x12.version(), x12.interchangeControl(), x12.groupControl(),
                 x12.transactionControl());
         d.transport(c.as2From(), c.as2To(), c.mic(), c.micAlgorithm(), c.signingAlgorithm(), c.encryptionAlgorithm());
@@ -124,6 +125,7 @@ public class DocumentWriter {
     @Transactional
     public Document copyToPartner(UUID id) {
         Document d = find(id);
+        if (d.getPartnerCopyStatus() == PartnerCopyStatus.WATCHER_MANAGED) return d;
         byte[] content = readContent(d);
         boolean valid = d.getStatus() != DocumentStatus.VALIDATION_FAILED;
         String fileName = Path.of(d.getFilePath()).getFileName().toString();
@@ -171,7 +173,8 @@ public class DocumentWriter {
     @Transactional
     public void completeOutbound(UUID id, DocumentStatus status, String detail, Receipt receipt) {
         if (status != DocumentStatus.MDN_RECEIVED && status != DocumentStatus.SEND_FAILED
-                && status != DocumentStatus.DELIVERED) {
+                && status != DocumentStatus.DELIVERED && status != DocumentStatus.MDN_PENDING
+                && status != DocumentStatus.MDN_FAILED) {
             throw new IllegalArgumentException("Estado de envío inválido");
         }
         if (status == DocumentStatus.MDN_RECEIVED && receipt == null) {
@@ -184,20 +187,76 @@ public class DocumentWriter {
         }
         if (document.getStatus() != DocumentStatus.CREATED) {
             if (document.getStatus() == status) return;
-            throw new IllegalArgumentException("El envío ya tiene un resultado registrado");
+            if (document.getMdnWaitSince() != null && document.getStatus() != DocumentStatus.MDN_PENDING) return;
+            if (document.getStatus() != DocumentStatus.MDN_PENDING) {
+                throw new IllegalArgumentException("El envío ya tiene un resultado registrado");
+            }
         }
         document.status(status, limit(detail, 2000));
+        if (status == DocumentStatus.MDN_PENDING) document.waitForMdn(clock.instant());
         if (receipt != null) {
-            if (receipt.disposition() == null || receipt.disposition().isBlank()) {
-                throw new IllegalArgumentException("Falta la disposición del MDN");
-            }
-            mdns.save(new DocumentMdn(id, limit(receipt.disposition(), 255), limit(receipt.receivedMic(), 255),
-                    receipt.micMatches(), receipt.signatureValid(), receiptPreview(receipt.rawMdn()), clock.instant()));
-            if (receipt.rawMdn() != null) {
-                Path file = receiptPath(id);
-                storage.write(file, receipt.rawMdn().getBytes(StandardCharsets.ISO_8859_1));
-                deleteFileOnRollback(file);
-            }
+            saveReceipt(document, receipt, "SYNC", null);
+        }
+    }
+
+    @Transactional
+    public boolean completeAsynchronous(UUID id, DocumentStatus status, String detail, Receipt receipt) {
+        if ((status != DocumentStatus.MDN_RECEIVED && status != DocumentStatus.MDN_FAILED) || receipt == null) {
+            throw new IllegalArgumentException("El resultado asíncrono requiere un MDN");
+        }
+        Document document = documents.lockById(id).orElseThrow(() -> new DocumentNotFoundException("Documento AS2 ausente"));
+        if (document.getDirection() != Direction.OUTBOUND || document.getMdnWaitSince() == null
+                || mdns.existsById(id)) return false;
+        if (document.getStatus() != DocumentStatus.MDN_PENDING
+                && !(document.getStatus() == DocumentStatus.MDN_FAILED
+                && MdnTimeouts.EXPIRED.equals(document.getValidationDetail()))) return false;
+        document.status(status, limit(detail, 2000));
+        saveReceipt(document, receipt, "ASYNC", null);
+        return true;
+    }
+
+    @Transactional
+    public void recordEmitted(UUID id, Receipt receipt, String mode, Boolean succeeded) {
+        Document document = documents.lockById(id).orElseThrow(() -> new DocumentNotFoundException("Documento AS2 ausente"));
+        if (document.getDirection() != Direction.INBOUND) throw new IllegalArgumentException("El documento no es entrante");
+        Optional<DocumentMdn> stored = mdns.findById(id);
+        if (stored.isPresent()) {
+            if (succeeded != null) stored.get().delivery(mode, succeeded);
+        } else {
+            saveReceipt(document, receipt, mode, succeeded);
+        }
+    }
+
+    private void saveReceipt(Document document, Receipt receipt, String mode, Boolean succeeded) {
+        if (receipt.disposition() == null || receipt.disposition().isBlank()) {
+            throw new IllegalArgumentException("Falta la disposición del MDN");
+        }
+        UUID id = document.getId();
+        var mdn = new DocumentMdn(id, limit(receipt.disposition(), 255), limit(receipt.receivedMic(), 255),
+                receipt.micMatches(), receipt.signatureValid(), receiptPreview(receipt.rawMdn()), clock.instant());
+        mdn.delivery(mode, succeeded);
+        mdns.save(mdn);
+        if (receipt.rawMdn() != null) {
+            byte[] bytes = receipt.rawMdn().getBytes(StandardCharsets.ISO_8859_1);
+            Path file = receiptPath(id);
+            storage.write(file, bytes);
+            deleteFileOnRollback(file);
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    folders.copy(document.getPartnerAs2Name(), "MDN", id + ".mdn", bytes);
+                }
+            });
+        }
+    }
+
+    @Transactional(readOnly = true)
+    public byte[] mdnContent(UUID id) {
+        if (!mdns.existsById(id)) throw new DocumentNotFoundException("El documento no tiene MDN");
+        try {
+            return Files.readAllBytes(receiptPath(id));
+        } catch (java.io.IOException _) {
+            throw new DocumentNotFoundException("El archivo íntegro del MDN no está disponible");
         }
     }
 

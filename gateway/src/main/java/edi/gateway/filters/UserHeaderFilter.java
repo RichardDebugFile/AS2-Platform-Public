@@ -4,6 +4,7 @@ import java.security.Principal;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
 import org.springframework.cloud.gateway.filter.GlobalFilter;
 import org.springframework.core.Ordered;
+import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Component;
 import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
@@ -17,18 +18,29 @@ import reactor.core.publisher.Mono;
 public class UserHeaderFilter implements GlobalFilter, Ordered {
 
     public static final String USER_HEADER = "X-User-Name";
+    public static final String ADMIN_HEADER = "X-User-Admin";
 
     @Override
     public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) {
         ServerWebExchange sinCabecera = exchange.mutate()
-                .request(r -> r.headers(h -> h.remove(USER_HEADER)))
+                .request(r -> r.headers(h -> {
+                    h.remove(USER_HEADER);
+                    h.remove(ADMIN_HEADER);
+                }))
                 .build();
         return exchange.getPrincipal()
-                .map(Principal::getName)
-                .filter(name -> !name.isBlank())
-                .map(name -> sinCabecera.mutate().request(r -> r.header(USER_HEADER, name)).build())
+                .filter(principal -> !principal.getName().isBlank())
+                .map(principal -> sinCabecera.mutate().request(r -> r.headers(h -> {
+                    h.set(USER_HEADER, principal.getName());
+                    if (isAdmin(principal)) h.set(ADMIN_HEADER, "true");
+                })).build())
                 .defaultIfEmpty(sinCabecera)
                 .flatMap(chain::filter);
+    }
+
+    private static boolean isAdmin(Principal principal) {
+        return principal instanceof Authentication authentication && authentication.getAuthorities().stream()
+                .anyMatch(authority -> "ROLE_ADMIN".equals(authority.getAuthority()));
     }
 
     @Override

@@ -69,7 +69,17 @@ public class InboundFollowUp {
         };
     }
 
-    void postMdn(URI url, Agreement agreement, String from, String to, String originalId, MdnWriter.Body body) {
+    void recordMdn(UUID id, Agreement agreement, String messageId, As2Documents.Receipt receipt,
+                   String mode, Boolean delivered) {
+        if (id == null) return;
+        try {
+            documents.recordEmitted(id, receipt, mode, delivered);
+        } catch (As2Exception e) {
+            audit.publish(new AuditEvent("MDN_STORAGE_FAILED", FAILURE, agreement.partner().as2Name(), messageId, e.getMessage()));
+        }
+    }
+
+    boolean postMdn(URI url, Agreement agreement, String from, String to, String originalId, MdnWriter.Body body) {
         var partner = agreement.partner();
         try {
             List<X509Certificate> trust = "https".equalsIgnoreCase(url.getScheme())
@@ -85,6 +95,7 @@ public class InboundFollowUp {
                 if (code / 100 != 2) throw new As2Exception("El socio respondió HTTP " + code);
             }
             audit.publish(new AuditEvent("AS2_MDN_SENT", "SUCCESS", partner.as2Name(), originalId, "MDN asíncrono enviado"));
+            return true;
         } catch (InterruptedException _) {
             Thread.currentThread().interrupt();
             mdnFailed(partner.as2Name(), originalId, "Envío interrumpido");
@@ -93,6 +104,7 @@ public class InboundFollowUp {
         } catch (As2Exception e) {
             mdnFailed(partner.as2Name(), originalId, e.getMessage());
         }
+        return false;
     }
 
     private void mdnFailed(String partner, String originalId, String reason) {
