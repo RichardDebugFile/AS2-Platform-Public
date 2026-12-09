@@ -10,6 +10,7 @@ import { dashboardApi, type DashboardFilter, type DashboardOverview, type Partne
 import { DIRECTIONS, type Direction } from "../service/documentsApi";
 import { useAuthStore } from "../store/authStore";
 import UnavailableState from "../components/UnavailableState";
+import { kpiValue, sourcesUnavailable, x12TypeLabel } from "./home/homeView";
 import { useColors } from "../hooks/useColors";
 import { formatDateTime } from "../utils/dateTime";
 import OutcomeBar from "./home/OutcomeBar";
@@ -85,16 +86,11 @@ export default function HomePage() {
         { title: t("home.byPartner.total"), dataIndex: "total", align: "right", render: (v: number) => <strong>{nf.format(v)}</strong> },
     ];
 
-    // Una consulta que falló no es "no hay datos" (AS2-145, H01).
-    const docsUnavailable = !loading && (Boolean(error) || unavailable.includes("documents"));
-    const partnersUnavailable = !loading && (Boolean(error) || unavailable.includes("partners"));
+    const { docs: docsUnavailable, partners: partnersUnavailable } = sourcesUnavailable(loading, error, unavailable);
     const retry = () => load(filters);
-    const kpi = (value: number | undefined) => (docsUnavailable ? "—" : (value ?? "-"));
+    const kpi = (value: number | undefined) => kpiValue(docsUnavailable, value);
     const empty = !loading && !docsUnavailable && !data?.total;
-    const typeName = (code: string) => {
-        const name = t(`x12Types.${code}`, { defaultValue: "" });
-        return name ? `${code} · ${name}` : code;
-    };
+    const typeName = (code: string) => x12TypeLabel(code, t(`x12Types.${code}`, { defaultValue: "" }));
 
     return (
         <Space direction="vertical" size="middle" style={{ width: "100%" }}>
