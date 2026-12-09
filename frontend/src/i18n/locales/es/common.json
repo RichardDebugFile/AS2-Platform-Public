@@ -159,7 +159,6 @@
     "problems_other": "{{count}} servicios con problemas",
     "auto": "Revisión automática (30 s)",
     "latency": "Latencia:",
-    "noComponents": "El servicio no publica verificaciones internas.",
     "gatewayNote": "Es quien responde esta consulta: si la ve, está en línea.",
     "components": {
       "db": "Base de datos",
@@ -194,5 +193,7 @@
     "componentDown": "Con falla"
   },
   "filters": { "any": "Cualquiera" },
-  "theme": { "toDark": "Cambiar a modo oscuro", "toLight": "Cambiar a modo claro" }
+  "theme": { "toDark": "Cambiar a modo oscuro", "toLight": "Cambiar a modo claro" },
+  "x12Types": { "810": "Factura", "820": "Remesa de pago", "846": "Inventario", "850": "Orden de compra", "855": "Acuse de la orden", "856": "Aviso de envío", "860": "Cambio de orden", "889": "Anuncio de promoción", "997": "Acuse funcional" },
+  "unavailable": { "title": "No se pudo consultar", "retry": "Reintentar", "errors": "Sin errores en el rango elegido." }
 }

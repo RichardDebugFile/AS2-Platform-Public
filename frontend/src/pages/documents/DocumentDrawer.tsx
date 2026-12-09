@@ -182,7 +182,13 @@ export default function DocumentDrawer({ doc, canSend, canDelete, onClose, onDel
             open
             width="min(920px, 100vw)"
             onClose={onClose}
-            title={t("repository.detail.title", { type: doc.typeCode, partner: doc.partnerAs2Name })}
+            title={
+                // El estado junto al título: es lo que se busca al abrir el detalle (AS2-145, H25).
+                <Space size={8} wrap>
+                    <span>{t("repository.detail.title", { type: doc.typeCode, partner: doc.partnerAs2Name })}</span>
+                    <StatusTag status={doc.status} />
+                </Space>
+            }
             extra={
                 <Space wrap>
                     <Button disabled={content === null} onClick={() => content !== null && download(content, doc.fileName ?? "documento.edi")}>

@@ -9,9 +9,10 @@ import {
     useCertificatesStore,
     type Certificate,
     type KeyUsage,
-    type Validity,
 } from "../../store/certificatesStore";
 import type { Partner } from "../../store/partnersStore";
+import StatusIndicator from "../../components/StatusIndicator";
+import { validityLevel } from "../../components/status";
 
 interface Props {
     partner: Partner;
@@ -20,13 +21,6 @@ interface Props {
     /** Solo ADMIN elimina. */
     isAdmin: boolean;
 }
-
-const VALIDITY_COLOR: Record<Validity, string> = {
-    VALID: "green",
-    EXPIRING: "orange",
-    EXPIRED: "red",
-    NOT_YET_VALID: "blue",
-};
 
 const EMPTY: Certificate[] = [];
 
@@ -99,7 +93,7 @@ export default function CertificatesPanel({ partner, canEdit, isAdmin }: Readonl
             c.validity === "EXPIRING"
                 ? t("certificates.validity.EXPIRING", { count: c.daysToExpire })
                 : t(`certificates.validity.${c.validity}`);
-        return <Tag color={VALIDITY_COLOR[c.validity]}>{label}</Tag>;
+        return <StatusIndicator level={validityLevel(c.validity)} label={label} />;
     };
 
     const roleTag = (c: Certificate) => {

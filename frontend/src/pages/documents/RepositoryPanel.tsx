@@ -1,5 +1,5 @@
 import { PlusOutlined, SearchOutlined } from "@ant-design/icons";
-import { Button, Card, Col, DatePicker, Empty, Form, Input, Row, Select, Space, Statistic, Table, Tag, Typography } from "antd";
+import { Alert, Button, Card, Col, DatePicker, Empty, Form, Input, Row, Select, Space, Statistic, Table, Tag, Typography } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import type { Dayjs } from "dayjs";
 import { useCallback, useEffect, useState } from "react";
@@ -23,6 +23,9 @@ import { formatDateTime } from "../../utils/dateTime";
 import DocumentDrawer from "./DocumentDrawer";
 import { DirectionTag, StatusTag } from "./documentTags";
 import IngestModal from "./IngestModal";
+import StatusIndicator from "../../components/StatusIndicator";
+import UnavailableState from "../../components/UnavailableState";
+import { copyNeedsAttention } from "../../components/status";
 
 interface Props {
     canEdit: boolean;
@@ -88,8 +91,10 @@ export default function RepositoryPanel({ canEdit, canDelete, onOpenInViewer, pe
 
     const apply = useCallback((r: Fetched) => {
         setLoading(false);
-        if (r.stats) setStats(r.stats);
+        setStats(r.stats);
         if (!r.page.ok) {
+            // Sin filas viejas: la tabla muestra "no se pudo consultar" en vez de datos que ya no son ciertos.
+            setRows([]);
             setError(r.page.error.message);
             return;
         }
@@ -120,8 +125,13 @@ export default function RepositoryPanel({ canEdit, canDelete, onOpenInViewer, pe
         {
             title: t("repository.columns.copy"),
             dataIndex: "partnerCopyStatus",
-            render: (v: EdiDocument["partnerCopyStatus"]) =>
-                v ? <Tag color={v === "COPIED" ? "green" : "orange"}>{t(`repository.copy.${v}`)}</Tag> : "—",
+            render: (v: EdiDocument["partnerCopyStatus"]) => {
+                if (!v) return "—";
+                const label = t(`repository.copy.${v}`);
+                return copyNeedsAttention(v)
+                    ? <StatusIndicator level="warning" label={label} />
+                    : <Typography.Text type="secondary" className="nowrap">{label}</Typography.Text>;
+            },
         },
         { title: t("repository.columns.size"), dataIndex: "sizeBytes", align: "right", render: (v: number) => `${v} B` },
     ];
@@ -135,14 +145,14 @@ export default function RepositoryPanel({ canEdit, canDelete, onOpenInViewer, pe
             <Row gutter={[12, 12]}>
                 <Col xs={12} md={6}>
                     <Card size="small">
-                        <Statistic title={t("repository.stats.total")} value={stats?.total ?? 0} />
+                        <Statistic title={t("repository.stats.total")} value={stats ? stats.total : "—"} />
                     </Card>
                 </Col>
                 <Col xs={12} md={6}>
                     <Card size="small">
                         <Statistic
                             title={t("repository.stats.lastDays")}
-                            value={(stats?.lastDays ?? []).reduce((acc, d) => acc + d.count, 0)}
+                            value={stats ? stats.lastDays.reduce((acc, d) => acc + d.count, 0) : "—"}
                         />
                     </Card>
                 </Col>
@@ -150,7 +160,7 @@ export default function RepositoryPanel({ canEdit, canDelete, onOpenInViewer, pe
                     <Card size="small">
                         <Statistic
                             title={t("repository.stats.failed")}
-                            value={sum(stats?.byStatus, (k) => FAILED_STATUSES.has(k as DocumentStatus))}
+                            value={stats ? sum(stats.byStatus, (k) => FAILED_STATUSES.has(k as DocumentStatus)) : "—"}
                         />
                     </Card>
                 </Col>
@@ -158,7 +168,7 @@ export default function RepositoryPanel({ canEdit, canDelete, onOpenInViewer, pe
                     <Card size="small">
                         <Statistic
                             title={t("repository.stats.inOut")}
-                            value={`${stats?.byDirection.INBOUND ?? 0} / ${stats?.byDirection.OUTBOUND ?? 0}`}
+                            value={stats ? `${stats.byDirection.INBOUND ?? 0} / ${stats.byDirection.OUTBOUND ?? 0}` : "—"}
                         />
                     </Card>
                 </Col>
@@ -251,14 +261,18 @@ export default function RepositoryPanel({ canEdit, canDelete, onOpenInViewer, pe
                 </Space>
             </Form>
 
-            {error && <Typography.Text type="danger">{error}</Typography.Text>}
+            {error && <Alert type="error" showIcon message={error} />}
             <Table<EdiDocument>
                 rowKey="id"
                 columns={columns}
                 dataSource={rows}
                 loading={loading}
                 scroll={{ x: true }}
-                locale={{ emptyText: <Empty description={t("repository.empty")} /> }}
+                locale={{
+                    emptyText: error
+                        ? <UnavailableState detail={error} onRetry={reload} />
+                        : <Empty description={t("repository.empty")} />,
+                }}
                 onRow={(r) => ({ onClick: () => setSelected(r), style: { cursor: "pointer" } })}
                 pagination={{
                     current: page.current,

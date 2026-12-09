@@ -82,7 +82,7 @@ describe("estado del sistema", () => {
 
         const adapter = screen.getByTestId("service-card-as2-adapter");
         expect(within(adapter).getByText("Sin respuesta")).toBeInTheDocument();
-        expect(within(adapter).getByText("El servicio no publica verificaciones internas.")).toBeInTheDocument();
+        expect(within(adapter).queryByText("El servicio no publica verificaciones internas.")).not.toBeInTheDocument();
 
         expect(screen.getByText("2 servicios con problemas")).toBeInTheDocument();
     });

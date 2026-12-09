@@ -50,6 +50,9 @@
     --as2-status-accent-text: #5925dc;
     --as2-status-accent-bg: #f4f3ff;
     --as2-status-accent-border: #d9d6fe;
+    --as2-status-neutral-text: #475467;
+    --as2-status-neutral-bg: #eef0f3;
+    --as2-status-neutral-border: #e4e7ec;
 }
 
 /* Modo oscuro: mismas variables con valores validados sobre las superficies oscuras (theme.ts). */
@@ -84,6 +87,9 @@
     --as2-status-accent-text: #b9a8fb;
     --as2-status-accent-bg: #251c47;
     --as2-status-accent-border: #43348a;
+    --as2-status-neutral-text: #c3cad5;
+    --as2-status-neutral-bg: #232d3f;
+    --as2-status-neutral-border: #334057;
 }
 
 .ant-tag.ant-tag-green,
@@ -445,3 +451,31 @@ body {
 .select-prefix-label::after {
     content: ":";
 }
+
+/* Indicador único de estado (HU-25, AS2-147): forma, color y texto con los tonos de estado. */
+.status-indicator {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 1px 8px;
+    border: 1px solid var(--status-border);
+    border-radius: var(--as2-radius-md);
+    background: var(--status-bg);
+    color: var(--status-text);
+    font-size: 12px;
+    line-height: 20px;
+    white-space: nowrap;
+    --status-mark: var(--status-bg);
+}
+.status-indicator-shape {
+    flex: none;
+}
+.status-indicator-code {
+    opacity: 0.85;
+    font-family: "Roboto Mono", ui-monospace, monospace;
+}
+.status-ok { --status-text: var(--as2-status-ok-text); --status-bg: var(--as2-status-ok-bg); --status-border: var(--as2-status-ok-border); }
+.status-progress { --status-text: var(--as2-status-progress-text); --status-bg: var(--as2-status-progress-bg); --status-border: var(--as2-status-progress-border); }
+.status-warning { --status-text: var(--as2-status-warning-text); --status-bg: var(--as2-status-warning-bg); --status-border: var(--as2-status-warning-border); }
+.status-error { --status-text: var(--as2-status-error-text); --status-bg: var(--as2-status-error-bg); --status-border: var(--as2-status-error-border); }
+.status-neutral { --status-text: var(--as2-status-neutral-text); --status-bg: var(--as2-status-neutral-bg); --status-border: var(--as2-status-neutral-border); }

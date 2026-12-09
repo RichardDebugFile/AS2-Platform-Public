@@ -19,7 +19,9 @@
     "match": "MIC coincide",
     "signature": "Firma válida",
     "delivery": "Entrega confirmada",
-    "download": "Descargar MDN"
+    "download": "Descargar MDN",
+    "dispositionOk": "Procesado por el socio",
+    "dispositionError": "Rechazado o con error"
   },
   "title": "Documentos EDI",
   "tabs": {
@@ -177,6 +179,21 @@
       "DELIVERY_FAILED": "Entrega fallida",
       "PROCESSING_FAILED": "Error al procesar",
       "DUPLICATE": "Repetido"
+    },
+    "statusHint": {
+      "CREATED": "Guardado en el repositorio, todavía sin enviar.",
+      "RECEIVED": "Llegó del socio y quedó guardado en el repositorio.",
+      "SENT": "El socio lo recibió; falta su acuse.",
+      "MDN_PENDING": "Enviado; el acuse del socio llegará por separado.",
+      "MDN_RECEIVED": "El socio confirmó la recepción con un acuse válido.",
+      "VALIDATED": "Cumple el esquema X12 del tipo de documento.",
+      "DELIVERED": "Entregado y copiado en la carpeta del socio.",
+      "SEND_FAILED": "No se pudo entregar el documento al socio.",
+      "MDN_FAILED": "El socio respondió que no pudo procesar el documento.",
+      "VALIDATION_FAILED": "No cumple el esquema X12 del tipo de documento.",
+      "DELIVERY_FAILED": "No se pudo copiar a la carpeta del socio.",
+      "PROCESSING_FAILED": "Falló el procesamiento interno del documento.",
+      "DUPLICATE": "El socio reenvió un Message-ID ya recibido; no se duplicó."
     },
     "copy": {
       "COPIED": "Copiado al socio",
