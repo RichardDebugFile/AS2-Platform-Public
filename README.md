@@ -51,12 +51,20 @@ de Postman de cada servicio se corren con Newman (ver `deploy/docker/README.md`)
 
 ### Windows 11
 
+**Plataforma completa** (la de la demostración): con Docker Desktop y Git for Windows instalados,
+ejecuta `start.bat` en la raíz. Llama a `deploy/docker/start.sh` desde Git Bash con el perfil demo
+(OpenAS2 y Mailpit), espera a que todo esté sano y abre `https://localhost`; usuario `admin` y la
+contraseña `ADMIN_PASSWORD` de `deploy/docker/.env`. `stop.bat` la detiene conservando los datos.
+
+**Modo desarrollo** (servicios como JAR y consola en Vite, sin Docker salvo la base):
+
 1. Inicia Docker Desktop y verifica que el JDK 25, Maven y Node.js 22 estén disponibles.
-2. Ejecuta `build.bat` y luego `start.bat` desde el repositorio. El inicio comprueba Docker,
-   espera a PostgreSQL y verifica los seis servicios antes de abrir la consola en `http://localhost:5173`.
-   Si falla un servicio, consulta su registro y su `.error.log` en `.local-data/logs/`.
-3. Ejecuta `stop.bat` desde el mismo checkout. Detiene los procesos registrados y la base local.
-   Los datos de PostgreSQL se conservan en el volumen de desarrollo.
+2. Ejecuta `scripts\win\dev-start.bat`. Compila si falta un JAR o el código es más nuevo
+   (`scripts\win\dev-build.bat` fuerza la compilación), comprueba Docker, espera a PostgreSQL y
+   verifica los seis servicios antes de abrir la consola en `http://localhost:5173` (usuario inicial
+   `admin` / `admin123`). Si falla un servicio, consulta su registro y su `.error.log` en `.local-data/logs/`.
+3. Ejecuta `scripts\win\dev-stop.bat` desde el mismo checkout. Detiene los procesos registrados y la
+   base local. Los datos de PostgreSQL se conservan en el volumen de desarrollo.
 
 Las carpetas `.local-data/partners/`, `.local-data/erp/` y `.local-data/documents/` son de este
 checkout. La primera ejecución genera una identidad AS2 de desarrollo y conserva en `.local-data/`
@@ -65,7 +73,7 @@ socio de prueba y carga los certificados de firma y cifrado del socio.
 
 El modo Windows usa HTTP local. Las URLs entre los servicios y el callback AS2 usan los puertos
 locales por defecto. Para una base de pruebas aislada define `COMPOSE_PROJECT_NAME`,
-`AS2_DEV_DB_NAME` y `DB_PORT` antes de ejecutar `start.bat`.
+`AS2_DEV_DB_NAME` y `DB_PORT` antes de ejecutar `dev-start.bat`.
 Los scripts buscan un Java 25 o superior (`AS2_JAVA_HOME`, `JAVA_HOME`, carpetas de instalación
 habituales y PATH) y se detienen con un aviso si no lo encuentran; si tienes varios JDK, indica el 25
 con `set AS2_JAVA_HOME=C:\ruta\al\jdk-25`.
