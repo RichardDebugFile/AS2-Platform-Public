@@ -6,7 +6,7 @@
 #   SSH_SOURCE_IP=192.0.2.10 SSH_PUBLIC_KEY=~/.ssh/as2_azure.pub DNS_LABEL=mi-plataforma \
 #       VNET_PREFIX=<rango privado CIDR> ./provision.sh
 #
-# Opcionales: SUBNET_PREFIX, RESOURCE_GROUP, LOCATION, VM_SIZE, VM_NAME, ADMIN_USERNAME, SHUTDOWN_UTC (HHMM) y, para el
+# Opcionales: SUBNET_PREFIX, RESOURCE_GROUP, LOCATION, VM_SIZE, VM_NAME, ADMIN_USERNAME y, para el
 # presupuesto con avisos, BUDGET_EMAIL y BUDGET_AMOUNT (USD al mes).
 set -euo pipefail
 
@@ -20,7 +20,6 @@ LOCATION="${LOCATION:-mexicocentral}"
 VM_NAME="${VM_NAME:-vm-as2}"
 VM_SIZE="${VM_SIZE:-Standard_B2als_v2}"
 ADMIN_USERNAME="${ADMIN_USERNAME:-azureuser}"
-SHUTDOWN_UTC="${SHUTDOWN_UTC:-0400}"
 BUDGET_AMOUNT="${BUDGET_AMOUNT:-20}"
 [ -f "$SSH_PUBLIC_KEY" ] || { echo "No existe la clave publica $SSH_PUBLIC_KEY" >&2; exit 1; }
 
@@ -59,15 +58,30 @@ else
         --os-disk-size-gb 32 --storage-sku StandardSSD_LRS --query powerState -o tsv
 fi
 
-paso "Apagado automatico diario a las $SHUTDOWN_UTC UTC"
-# El apagado automatico de Azure no existe en todas las regiones (por ejemplo, en mexicocentral).
-az vm auto-shutdown -g "$RESOURCE_GROUP" -n "$VM_NAME" --time "$SHUTDOWN_UTC" --query status -o tsv 2>/dev/null \
-    || echo "AVISO: no disponible en $LOCATION. La maquina sigue encendida hasta que se desasigne (az vm deallocate)."
+# El apagado automatico de Azure no existe en todas las regiones (por ejemplo, en mexicocentral): la
+# maquina se desasigna a si misma (install-auto-shutdown.sh) con una identidad que solo permite eso.
+paso "Identidad de la maquina, con permiso solo para desasignarse"
+subscription="$(az account show --query id -o tsv | tr -d '\r')"
+grupo="/subscriptions/$subscription/resourceGroups/$RESOURCE_GROUP"
+rol="AS2 desasignar $VM_NAME"
+principal="$(az vm identity assign -g "$RESOURCE_GROUP" -n "$VM_NAME" --query systemAssignedIdentity -o tsv | tr -d '\r')"
+# MSYS_NO_PATHCONV: Git Bash no debe convertir los identificadores de Azure en rutas de Windows.
+if [ -z "$(MSYS_NO_PATHCONV=1 az role definition list --custom-role-only true --name "$rol" --scope "$grupo" --query '[].name' -o tsv)" ]; then
+    MSYS_NO_PATHCONV=1 az role definition create --role-definition "{\"Name\":\"$rol\",\"Description\":\"Solo desasignar la maquina de la plataforma AS2\",\"Actions\":[\"Microsoft.Compute/virtualMachines/deallocate/action\"],\"AssignableScopes\":[\"$grupo\"]}" \
+        --query roleName -o tsv
+fi
+# Un rol recien creado tarda en estar disponible.
+for intento in 1 2 3 4 5 6; do
+    if MSYS_NO_PATHCONV=1 az role assignment create --assignee-object-id "$principal" --assignee-principal-type ServicePrincipal \
+        --role "$rol" --scope "$grupo/providers/Microsoft.Compute/virtualMachines/$VM_NAME" \
+        --query roleDefinitionName -o tsv 2>/dev/null; then break; fi
+    [ "$intento" -lt 6 ] || { echo "No se pudo asignar el rol $rol." >&2; exit 1; }
+    sleep 15
+done
 
 if [ -n "${BUDGET_EMAIL:-}" ]; then
     paso "Presupuesto mensual de $BUDGET_AMOUNT USD con avisos (no detiene el gasto)"
     aviso() { printf '"aviso%s":{"enabled":true,"operator":"GreaterThanOrEqualTo","threshold":%s,"thresholdType":"Actual","contactEmails":["%s"]}' "$1" "$1" "$BUDGET_EMAIL"; }
-    subscription="$(az account show --query id -o tsv | tr -d '\r')"
     inicio="$(date -u +%Y-%m-01)"
     fin="$(( $(date -u +%Y) + 1 ))-$(date -u +%m)-01"
     az rest --method put \

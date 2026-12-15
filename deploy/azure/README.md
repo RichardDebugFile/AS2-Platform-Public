@@ -8,6 +8,7 @@ público y certificado de Let's Encrypt. Pensado para una máquina de 2 vCPU y 4
 | `provision.sh` | Crea grupo de recursos, red, IP con nombre DNS, máquina virtual y presupuesto | Equipo del administrador |
 | `server-setup.sh` | Instala Docker, certbot y 2 GB de memoria de intercambio | Servidor, con `sudo` |
 | `docker-compose.azure.yml` | Límites de memoria, versión de las imágenes y validación del certificado | Servidor |
+| `install-auto-shutdown.sh` | Programa el apagado diario que detiene el cobro de la máquina | Servidor, con `sudo` |
 | `issue-cert.sh` | Emite e instala el certificado; certbot lo llama de nuevo al renovar | Servidor, con `sudo` |
 
 ## 1. Crear la infraestructura
@@ -29,8 +30,8 @@ az network nsg rule update -g rg-as2-platform --nsg-name nsg-as2 -n ssh-admin \
     --source-address-prefixes 192.0.2.10/32
 ```
 
-El presupuesto avisa por correo, pero no detiene el gasto. El apagado automático de Azure no está disponible en
-todas las regiones; `provision.sh` lo indica si falta.
+El presupuesto avisa por correo, pero no detiene el gasto. La máquina recibe una identidad administrada con un
+rol propio que solo permite desasignarla; la usa el apagado diario de la sección 3.
 
 ## 2. Preparar el servidor e instalar la plataforma
 
@@ -74,5 +75,9 @@ arrancar, los contenedores vuelven solos.
 az vm deallocate -g rg-as2-platform -n vm-as2
 az vm start -g rg-as2-platform -n vm-as2
 ```
+
+`install-auto-shutdown.sh` la desasigna cada día a las 23:00 de Ecuador. `SHUTDOWN_AT` cambia la hora. Para una
+noche concreta, `sudo systemctl stop as2-deallocate.timer` lo suspende hasta el siguiente arranque. Encenderla
+después de esa hora no la apaga de nuevo hasta el día siguiente.
 
 Los respaldos quedan en el disco del servidor (`deploy/docker/backups`). Copie los importantes a otro equipo.
