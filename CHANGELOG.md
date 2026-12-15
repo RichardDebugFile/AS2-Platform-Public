@@ -12,6 +12,9 @@ Qué cambia en cada versión y para qué sirve. Escrito para quien administra o 
   aparece al pasar el cursor. Los documentos usan la misma clasificación que el tablero de Inicio.
 - Modo oscuro de la consola (HU-25). Un botón en la cabecera alterna entre modo claro y oscuro; la
   consola recuerda la elección en el navegador y, la primera vez, sigue la preferencia del sistema.
+- Despliegue en una máquina virtual de Azure (HU-22). `deploy/azure` crea la infraestructura, prepara el
+  servidor y obtiene y renueva un certificado de Let's Encrypt. `smoke-test.sh` también comprueba un
+  servidor con nombre público (`SMOKE_HOST`).
 
 ### Correcciones
 - Cuando una consulta falla, Inicio y Documentos dicen "No se pudo consultar" con un botón para
