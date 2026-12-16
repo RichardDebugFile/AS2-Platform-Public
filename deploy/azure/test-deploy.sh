@@ -62,7 +62,8 @@ services:
       db: { condition: service_healthy }
 YAML
 export BACKUP_TEST_SCRIPT="$source_dir/../docker/backup/backup.sh"
-export BACKUP_TEST_USER="$(id -u):$(id -g)"
+BACKUP_TEST_USER="$(id -u):$(id -g)"
+export BACKUP_TEST_USER
 mkdir backups
 docker pull postgres:16-alpine
 docker pull alpine:3.22
