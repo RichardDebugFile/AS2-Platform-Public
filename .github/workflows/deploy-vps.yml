@@ -1,12 +1,8 @@
-name: Despliegue en la VM
+name: Prueba controlada de reversión en Azure
 
 on:
-  workflow_dispatch:
-    inputs:
-      version:
-        description: SHA del commit publicado en GHCR (40 caracteres)
-        required: true
-        type: string
+  push:
+    branches: [test/HU-22-reversion]
 
 permissions: {}
 
@@ -20,7 +16,7 @@ concurrency:
 
 jobs:
   deploy:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/test/HU-22-reversion'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     environment: azure
@@ -29,7 +25,7 @@ jobs:
       id-token: write
       packages: read
     env:
-      VERSION: ${{ inputs.version }}
+      VERSION: ${{ github.sha }}
       AZURE_CORE_OUTPUT: none
       AZURE_RESOURCE_GROUP: ${{ secrets.AZURE_RESOURCE_GROUP }}
       AZURE_NSG: ${{ secrets.AZURE_NSG }}
@@ -43,17 +39,12 @@ jobs:
             echo "Indique el SHA de 40 caracteres de un commit publicado." >&2
             exit 2
           fi
-      - name: Descargar ambas imágenes en el runner
-        env:
-          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Preparar una versión sin los JAR de la plataforma
         run: |
-          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          trap 'docker logout ghcr.io >/dev/null' EXIT
-          for component in services console; do
-            package="ghcr.io/${GITHUB_REPOSITORY,,}-$component:$VERSION"
-            docker pull "$package"
-            docker tag "$package" "as2-platform-$component:$VERSION"
-          done
+          docker pull eclipse-temurin:25-jre-alpine
+          docker pull nginx:1.29-alpine
+          docker tag eclipse-temurin:25-jre-alpine "as2-platform-services:$VERSION"
+          docker tag nginx:1.29-alpine "as2-platform-console:$VERSION"
       - name: Iniciar sesión en Azure con OIDC
         uses: azure/login@935127ca5bb3c4b02c9c2c10060028383878f33f # v3
         with:
@@ -95,7 +86,7 @@ jobs:
           done
           docker save "as2-platform-services:$VERSION" "as2-platform-console:$VERSION" |
             gzip -1 | "${ssh_vm[@]}" 'bash -o pipefail -c "gzip -dc | docker load"'
-          "${ssh_vm[@]}" "bash -s -- $VERSION" < deploy/azure/deploy-version.sh
+          "${ssh_vm[@]}" "DEPLOY_WAIT_SECONDS=65 bash -s -- $VERSION" < deploy/azure/deploy-version.sh
       - name: Quitar el acceso temporal de SSH
         if: ${{ always() && steps.ssh_rule.outputs.name != '' }}
         env:
