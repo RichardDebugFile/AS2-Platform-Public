@@ -81,3 +81,36 @@ noche concreta, `sudo systemctl stop as2-deallocate.timer` lo suspende hasta el 
 después de esa hora no la apaga de nuevo hasta el día siguiente.
 
 Los respaldos quedan en el disco del servidor (`deploy/docker/backups`). Copie los importantes a otro equipo.
+
+## 4. Publicar y desplegar desde GitHub Actions
+
+**Imágenes de la plataforma** construye las imágenes de servicios y consola y las escanea con Trivy.
+Cualquier CVE crítico bloquea la publicación. Un push a `main` publica ambas imágenes en GHCR con el SHA
+completo como etiqueta tras superar los escaneos. En el PR se ejecutan la construcción, el escaneo y la
+prueba de despliegue y reversión con una base aislada.
+
+**Despliegue en la VM** se ejecuta desde **Actions → Run workflow** en `main`. Encienda la VM, indique
+el SHA publicado y apruebe el job en el entorno protegido `azure`. El runner autentica en GHCR con el
+token del job, descarga las dos imágenes y las transfiere por SSH. El servidor conserva las etiquetas
+locales de la versión en servicio para poder revertir.
+
+Configure estos secretos en el entorno `azure`:
+
+| Secrets | Contenido |
+|---|---|
+| `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID` | Identificadores para el inicio de sesión federado |
+| `AZURE_RESOURCE_GROUP`, `AZURE_NSG` | Grupo y NSG donde se permite el SSH temporal |
+| `DEPLOY_HOST`, `DEPLOY_USER` | Nombre DNS y cuenta técnica de SSH con acceso a Docker |
+| `DEPLOY_SSH_KEY` | Clave privada dedicada al entorno |
+| `DEPLOY_KNOWN_HOSTS` | Clave pública del host SSH, verificada por administración |
+
+La identidad federada tiene permisos sobre las reglas del NSG del servidor. El job usa la prioridad 130
+para una regla `gh-deploy-…` que permite únicamente la IPv4 del runner. El paso final la quita incluso si
+falla el despliegue. Si GitHub interrumpe el runner y el paso final queda sin ejecutar, quite la regla del
+run desde Azure antes de reintentar.
+
+El servidor guarda los cuatro respaldos del despliegue en `backups/predeploy.*` antes de sustituir
+contenedores. Si Compose detecta un problema de salud, el script intenta levantar las imágenes anteriores
+y devuelve error al workflow. La reversión automática requiere migraciones compatibles con la versión
+anterior. Para una migración incompatible, planifique la ventana y la restauración de datos a partir del
+respaldo previo, que puede descartar escrituras posteriores.
