@@ -1,0 +1,105 @@
+name: Despliegue en la VM
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: SHA del commit publicado en GHCR (40 caracteres)
+        required: true
+        type: string
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+concurrency:
+  group: as2-azure-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    environment: azure
+    permissions:
+      contents: read
+      id-token: write
+      packages: read
+    env:
+      VERSION: ${{ inputs.version }}
+      AZURE_CORE_OUTPUT: none
+      AZURE_RESOURCE_GROUP: ${{ secrets.AZURE_RESOURCE_GROUP }}
+      AZURE_NSG: ${{ secrets.AZURE_NSG }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Validar la versión
+        run: |
+          if [[ ! $VERSION =~ ^[0-9a-f]{40}$ ]]; then
+            echo "Indique el SHA de 40 caracteres de un commit publicado." >&2
+            exit 2
+          fi
+      - name: Descargar ambas imágenes en el runner
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          trap 'docker logout ghcr.io >/dev/null' EXIT
+          for component in services console; do
+            package="ghcr.io/${GITHUB_REPOSITORY,,}-$component:$VERSION"
+            docker pull "$package"
+            docker tag "$package" "as2-platform-$component:$VERSION"
+          done
+      - name: Iniciar sesión en Azure con OIDC
+        uses: azure/login@935127ca5bb3c4b02c9c2c10060028383878f33f # v3
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      - name: Permitir SSH desde la IPv4 del runner
+        id: ssh_rule
+        run: |
+          ip=$(curl -4fsS --max-time 15 https://api.ipify.org)
+          python3 -c 'import ipaddress, sys; ipaddress.IPv4Address(sys.argv[1])' "$ip"
+          rule="gh-deploy-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          echo "name=$rule" >> "$GITHUB_OUTPUT"
+          az network nsg rule create -g "$AZURE_RESOURCE_GROUP" --nsg-name "$AZURE_NSG" \
+            -n "$rule" --priority 130 --direction Inbound --access Allow --protocol Tcp \
+            --source-address-prefixes "$ip/32" --destination-port-ranges 22 --only-show-errors
+      - name: Transferir y desplegar
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          [[ $DEPLOY_HOST =~ ^[[:alnum:]][[:alnum:].-]+$ ]]
+          [[ $DEPLOY_USER =~ ^[a-z_][a-z0-9_-]*$ ]]
+          umask 077
+          key=$(mktemp)
+          known_hosts=$(mktemp)
+          trap 'rm -f -- "$key" "$known_hosts"' EXIT
+          printf '%s\n' "$DEPLOY_SSH_KEY" > "$key"
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > "$known_hosts"
+          ssh_vm=(ssh -i "$key" -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes
+            -o "UserKnownHostsFile=$known_hosts" -o BatchMode=yes -o ConnectTimeout=5
+            -o ServerAliveInterval=15 -o ServerAliveCountMax=3 "$DEPLOY_USER@$DEPLOY_HOST")
+          for attempt in {1..6}; do
+            if "${ssh_vm[@]}" -n true; then break; fi
+            if [[ $attempt == 6 ]]; then exit 1; fi
+            sleep 3
+          done
+          docker save "as2-platform-services:$VERSION" "as2-platform-console:$VERSION" |
+            gzip -1 | "${ssh_vm[@]}" 'bash -o pipefail -c "gzip -dc | docker load"'
+          "${ssh_vm[@]}" "bash -s -- $VERSION" < deploy/azure/deploy-version.sh
+      - name: Quitar el acceso temporal de SSH
+        if: ${{ always() && steps.ssh_rule.outputs.name != '' }}
+        env:
+          RULE_NAME: ${{ steps.ssh_rule.outputs.name }}
+        run: |
+          az network nsg rule delete -g "$AZURE_RESOURCE_GROUP" --nsg-name "$AZURE_NSG" \
+            -n "$RULE_NAME" --only-show-errors

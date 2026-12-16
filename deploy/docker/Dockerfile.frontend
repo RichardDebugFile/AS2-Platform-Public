@@ -11,8 +11,8 @@ RUN npm run build
 
 # ---------- Etapa 2: nginx ----------
 FROM nginx:1.29-alpine
-# curl para el healthcheck por HTTPS (el wget de busybox depende de ssl_client).
-RUN apk add --no-cache curl
+# curl para el healthcheck por HTTPS. Brotli requiere al menos la versión corregida de Alpine.
+RUN apk add --no-cache --upgrade curl 'brotli-libs>=1.2.1-r0'
 COPY --from=build /app/dist /usr/share/nginx/html
 # Consola y API en el mismo origen: config.js apunta al propio proxy.
 COPY deploy/docker/nginx/config.js /usr/share/nginx/html/config.js

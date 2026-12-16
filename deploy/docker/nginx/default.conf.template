@@ -1,12 +1,19 @@
 # Proxy TLS de la plataforma: unico punto publicado. Sirve la consola y reenvia el API al gateway,
 # que no se publica fuera de la red de contenedores.
 
-# HTTP: solo redirige a HTTPS.
+# HTTP: redirige a HTTPS. La unica excepcion es la validacion de Let's Encrypt en un servidor
+# (deploy/azure); sin esa carpeta montada, la ruta responde 404.
 server {
     listen 80;
     server_name _;
     server_tokens off;
-    return 301 https://$host:${PUBLIC_HTTPS_PORT}$request_uri;
+    location ^~ /.well-known/acme-challenge/ {
+        root /var/www/acme;
+        default_type text/plain;
+    }
+    location / {
+        return 301 https://$host:${PUBLIC_HTTPS_PORT}$request_uri;
+    }
 }
 
 server {
