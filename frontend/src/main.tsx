@@ -16,7 +16,7 @@ import "./index.css";
 async function start() {
     // Consola de demostración (npm run build:demo): datos ficticios en el navegador, sin backend. El
     // módulo solo se descarga en esa compilación (HU-23, AS2-164).
-    if (import.meta.env.VITE_DEMO === "true") {
+    if (import.meta.env.MODE === "demo") {
         const { installDemo } = await import("./demo/installDemo");
         installDemo();
     }
