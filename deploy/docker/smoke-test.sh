@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Verifica los criterios de aceptacion de HU-07 (y las carpetas de HU-09) sobre el entorno levantado
-# con docker compose.
+# con docker compose, ademas del tablero de Inicio (HU-22).
 # Uso: ./smoke-test.sh   (desde deploy/docker, con el entorno arriba)
 # En un servidor con nombre publico y certificado de una CA: SMOKE_HOST=<nombre> ./smoke-test.sh
 # En GitHub Actions cada resultado queda ademas como anotacion del job.
@@ -63,6 +63,8 @@ code="$("${CURL[@]}" -b "$jar" -o /dev/null -w '%{http_code}' "$BASE/users/me")"
 [ "$code" = "200" ] && ok "Con la cookie de sesion el gateway deja pasar (/users/me 200)" || fail "/users/me con sesion respondio $code"
 code="$("${CURL[@]}" -b "$jar" -o /dev/null -w '%{http_code}' "$BASE/api/partners")"
 [ "$code" = "200" ] && ok "Servicio de socios alcanzable por el gateway (/api/partners 200)" || fail "/api/partners con sesion respondio $code"
+code="$("${CURL[@]}" -b "$jar" -o /dev/null -w '%{http_code}' "$BASE/api/dashboard")"
+[ "$code" = "200" ] && ok "Tablero de Inicio con sesion (/api/dashboard 200)" || fail "/api/dashboard con sesion respondio $code"
 
 # 5b. Carpetas del socio (HU-09): arbol estandar al registrar, enlace verificado con el recurso compartido
 xsrf="$(awk '$6 == "XSRF-TOKEN" {print $7}' "$jar")"

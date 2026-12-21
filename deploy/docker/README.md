@@ -48,6 +48,32 @@ ERP de los otros servicios.
 | `db` | PostgreSQL 16 con una base y un usuario por servicio | ninguno |
 | `backup` | `pg_dump` diario de cada base, conserva 7 días | ninguno |
 
+## Instalación en un comando
+
+En una máquina con Docker, desde la raíz del repositorio:
+
+```bash
+./install.sh                          # Linux, macOS o Git Bash
+COMPOSE_PROFILES=demo ./install.sh    # con el socio OpenAS2 y el correo de prueba Mailpit
+```
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\install.ps1    # Windows: ejecuta install.sh con Git Bash
+```
+
+Prepara el `.env` y el certificado, construye las imágenes, crea las carpetas de los socios, arranca
+esperando a que los seis servicios, la base y el proxy estén sanos y corre `smoke-test.sh`. Al final
+informa el tiempo de arranque y el total. `--no-build` usa las imágenes ya construidas. Se puede
+repetir: no sobrescribe secretos ni datos. La contraseña del administrador queda en `ADMIN_PASSWORD`
+del `.env` y solo se muestra cuando `init-env.sh` corre en una terminal, para que no quede en los logs
+de un pipeline. El workflow `Docker` instala así la plataforma en cada cambio, con un límite de 15
+minutos para todo el paso.
+
+`smoke-test.sh` comprueba HTTPS y la redirección, los puertos publicados, el login con cookies
+`Secure`, la lista de socios, el tablero de Inicio, las carpetas de un socio, el reinicio automático,
+el respaldo restaurable y, con el perfil `demo`, un envío AS2 a OpenAS2 cuyo MDN vuelve firmado, con
+disposición `processed` y el MIC coincidente.
+
 ## Puesta en marcha
 
 Requisito: Docker (Docker Desktop en Windows). En Windows, los scripts se ejecutan con Git Bash.
@@ -177,9 +203,9 @@ nombre público.
 
 ## Verificación automática
 
-El workflow `Docker` de GitHub Actions levanta el stack completo con el perfil `demo`. Ejecuta
-`smoke-test.sh` y después las colecciones de Postman de todos los servicios con Newman, en cada
-cambio de `deploy/docker/` o de una colección.
+El workflow `Docker` de GitHub Actions instala el stack completo con `./install.sh` y el perfil `demo`,
+lo que incluye `smoke-test.sh`, y después corre las colecciones de Postman de todos los servicios con
+Newman, en cada cambio de `deploy/docker/`, de `install.sh` o de una colección.
 
 ## Revisión del stack contenerizado (AS2-158)
 
