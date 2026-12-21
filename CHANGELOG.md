@@ -19,11 +19,17 @@ Qué cambia en cada versión y para qué sirve. Escrito para quien administra o 
 - Despliegue en una máquina virtual de Azure (HU-22). `deploy/azure` crea la infraestructura, prepara el
   servidor, obtiene y renueva un certificado de Let's Encrypt y apaga la máquina cada noche. `smoke-test.sh` también comprueba un
   servidor con nombre público (`SMOKE_HOST`).
+- Instalación en un comando (HU-22). `./install.sh` (o `install.ps1` en Windows) prepara el `.env`, construye,
+  arranca con todos los servicios sanos y corre la prueba de humo, que ahora también comprueba el tablero y,
+  con el perfil demo, un envío AS2 a OpenAS2 con su MDN firmado y procesado. `deploy/docker/.env.example`
+  documenta las variables sin secretos.
 - Entrega continua a Azure (HU-22). Cada versión que llega a `main` queda lista para desplegar y espera
   la aprobación del administrador en GitHub; al aprobarla se enciende la máquina si estaba apagada, se
   respalda la base, se despliega con reversión automática y se comprueba la plataforma desde internet.
 
 ### Correcciones
+- `init-env.sh` ya no muestra la contraseña del administrador cuando no corre en una terminal, para que no
+  quede en los logs del pipeline; sigue disponible en `ADMIN_PASSWORD` del `.env`.
 - En el modo desarrollo de Windows, Estado del sistema e Inicio decían "No se pudo conectar con el
   servidor" aunque los servicios respondían: el gateway no daba permiso CORS a la consola en sus propios
   endpoints. Además, `dev-start.bat` compila antes de arrancar si algún servicio quedó con una versión

@@ -43,6 +43,9 @@ mvn -B verify                         # compila, prueba y genera cobertura (targ
 cd frontend && npm ci && npm run lint && npm test && npm run build
 ```
 
+Instalación completa en un comando, solo con Docker: `./install.sh` (en Windows, `install.ps1`), que arranca la
+plataforma y corre la prueba de humo.
+
 Entorno completo en Docker (servicios, consola y proxy TLS): `deploy/docker/start.sh` (también en Git Bash)
 y `deploy/docker/smoke-test.sh` para verificarlo; `deploy/docker/stop.sh` lo detiene. Con
 `COMPOSE_PROFILES=demo` arranca además OpenAS2 como socio de prueba para el envío y la recepción AS2 y Mailpit como

@@ -1,8 +1,9 @@
 name: Docker
 
-# Entorno contenerizado (HU-07): construye las imagenes, levanta el stack completo con el socio de
+# Entorno contenerizado (HU-07 y HU-22): instala con ./install.sh el stack completo con el socio de
 # prueba OpenAS2 (perfil demo) y verifica los criterios de aceptacion con deploy/docker/smoke-test.sh
-# (HTTPS, puertos, reinicio automatico, cookies Secure, respaldo restaurable y carpetas de los socios).
+# (HTTPS, puertos, reinicio automatico, cookies Secure, respaldo restaurable, carpetas de los socios,
+# tablero y envio AS2 con su MDN).
 # Despues corre con Newman las colecciones de Postman de todos los servicios contra el stack (AS2-101);
 # la de alerts-service envia un correo de prueba a Mailpit, el servidor de correo del perfil demo.
 # Corre cuando cambia el despliegue o una coleccion.
@@ -14,6 +15,7 @@ on:
   push:
     paths:
       - 'deploy/docker/**'
+      - 'install.sh'
       - '*/postman/**'
       - '.dockerignore'
       - '.github/workflows/docker.yml'
@@ -22,6 +24,7 @@ on:
     branches: [main, develop]
     paths:
       - 'deploy/docker/**'
+      - 'install.sh'
       - '*/postman/**'
       - '.dockerignore'
       - '.github/workflows/docker.yml'
@@ -46,24 +49,14 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Secretos y certificado de prueba
-        id: init
-        run: ./init-env.sh
-
-      - name: Construir imagenes
-        id: build
-        run: docker compose build 2>&1 | tee /tmp/build.log
-
-      - name: Almacenamiento de las carpetas de los socios
-        id: storage
-        run: ./prepare-storage.sh
-
-      - name: Levantar
-        id: up
-        run: docker compose up -d --wait --wait-timeout 300
-
-      - name: Criterios de aceptacion
-        run: ./smoke-test.sh
+      # Instalacion en un comando (HU-22, AS2-159) en una maquina limpia con Docker: secretos,
+      # imagenes, carpetas, arranque con los servicios sanos y prueba de humo (incluye el envio AS2 a
+      # OpenAS2 con su MDN, AS2-160). El criterio de la historia pide menos de 15 minutos.
+      - name: Instalar y verificar (install.sh)
+        id: install
+        working-directory: .
+        timeout-minutes: 15
+        run: ./install.sh 2>&1 | tee /tmp/install.log
 
       # La contrasena del admin la genera init-env.sh en cada corrida; se enmascara en los logs. De la
       # coleccion de partners se omite "Carpetas" (necesita la carpeta compartida del ERP montada en
@@ -96,10 +89,8 @@ jobs:
       - name: Diagnostico ante un fallo
         if: failure()
         run: |
-          echo "::error title=Pasos::init=${{ steps.init.outcome }} build=${{ steps.build.outcome }} storage=${{ steps.storage.outcome }} up=${{ steps.up.outcome }}"
-          if [ "${{ steps.build.outcome }}" = "failure" ]; then
-            grep -iE 'error|failed' /tmp/build.log | tail -n 15 | while IFS= read -r l; do echo "::error title=build::$l"; done
-          fi
+          echo "::error title=Instalacion::install=${{ steps.install.outcome }}"
+          grep -E 'FALLA|ERROR|error|failed' /tmp/install.log 2>/dev/null | tail -n 15 | while IFS= read -r l; do echo "::error title=install::$l"; done
           # Las anotaciones tienen un tope de 10 por tipo y paso: estado en una linea y logs solo de
           # los servicios que no estan sanos.
           echo "::notice title=ps::$(docker compose ps -a --format '{{.Service}}={{.Status}}' | paste -sd ';' -)"
