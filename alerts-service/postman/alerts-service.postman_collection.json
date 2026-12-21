@@ -895,7 +895,7 @@
                 }
               ]
             },
-            "description": "El envío corre cada 5 s en segundo plano con la configuración de correo guardada."
+            "description": "El envío corre cada 5 s en segundo plano con la configuración de correo guardada: se consulta hasta 10 veces, cada 2 s."
           },
           "event": [
             {
@@ -903,8 +903,8 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "// Espera a que el proceso en segundo plano termine (8 s).",
-                  "setTimeout(() => {}, 8000);"
+                  "// Espera breve entre consultas; el envío corre en segundo plano.",
+                  "setTimeout(() => {}, 2000);"
                 ]
               }
             },
@@ -915,6 +915,13 @@
                 "exec": [
                   "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
                   "const n = (pm.response.json().items || []).find(i => i.ruleId === pm.collectionVariables.get('dataRuleId'));",
+                  "const tries = Number(pm.collectionVariables.get('pollSent') || 0);",
+                  "if (!(n && n.status === 'SENT') && tries < 10) {",
+                  "  pm.collectionVariables.set('pollSent', String(tries + 1));",
+                  "  postman.setNextRequest(pm.info.requestName);",
+                  "  return;",
+                  "}",
+                  "pm.collectionVariables.set('pollSent', '0');",
                   "pm.test('aviso de la regla enviado', () => {",
                   "  pm.expect(n, 'aviso de la regla').to.exist;",
                   "  pm.expect(n.status).to.eql('SENT');",
@@ -1277,8 +1284,8 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "// Espera a que el proceso en segundo plano termine (3 s).",
-                  "setTimeout(() => {}, 3000);"
+                  "// Espera breve entre consultas; el envío corre en segundo plano.",
+                  "setTimeout(() => {}, 2000);"
                 ]
               }
             },
@@ -1289,6 +1296,13 @@
                 "exec": [
                   "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
                   "const n = (pm.response.json().items || []).find(i => i.ruleId === pm.collectionVariables.get('apiRuleId'));",
+                  "const tries = Number(pm.collectionVariables.get('pollApi') || 0);",
+                  "if (!(n) && tries < 10) {",
+                  "  pm.collectionVariables.set('pollApi', String(tries + 1));",
+                  "  postman.setNextRequest(pm.info.requestName);",
+                  "  return;",
+                  "}",
+                  "pm.collectionVariables.set('pollApi', '0');",
                   "pm.test('aviso de la regla de API', () => {",
                   "  pm.expect(n, 'aviso de la regla').to.exist;",
                   "  pm.expect(n.title).to.eql('404 en GET /api/partners/00000000-0000-0000-0000-000000000000');",
@@ -1552,6 +1566,14 @@
     {
       "key": "notificationId",
       "value": ""
+    },
+    {
+      "key": "pollSent",
+      "value": "0"
+    },
+    {
+      "key": "pollApi",
+      "value": "0"
     }
   ]
 }
