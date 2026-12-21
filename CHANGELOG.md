@@ -20,6 +20,8 @@ Qué cambia en cada versión y para qué sirve. Escrito para quien administra o 
   respalda la base, se despliega con reversión automática y se comprueba la plataforma desde internet.
 
 ### Correcciones
+- `init-env.sh` ya no muestra la contraseña del administrador cuando no corre en una terminal, para que no
+  quede en los logs del pipeline; sigue disponible en `ADMIN_PASSWORD` del `.env`.
 - Cuando una consulta falla, Inicio y Documentos dicen "No se pudo consultar" con un botón para
   reintentar, en lugar de mostrar ceros o "no hay datos" (HU-25).
 - La bitácora traduce los 12 eventos de fallo y de acuses que antes aparecían con su código interno, como

@@ -131,6 +131,8 @@ En Git Bash, los comandos manuales que pasan rutas del contenedor a `docker` (po
 
 ## Variables (`.env`)
 
+`.env.example` lista todas las variables, con las de secreto vacías. `init-env.sh` genera el `.env` real.
+
 | Variable | Uso |
 |---|---|
 | `SERVER_NAME`, `HTTP_PORT`, `HTTPS_PORT` | Nombre público y puertos del proxy |
@@ -178,6 +180,20 @@ nombre público.
 El workflow `Docker` de GitHub Actions levanta el stack completo con el perfil `demo`. Ejecuta
 `smoke-test.sh` y después las colecciones de Postman de todos los servicios con Newman, en cada
 cambio de `deploy/docker/` o de una colección.
+
+## Revisión del stack contenerizado (AS2-158)
+
+| Criterio | Estado |
+|---|---|
+| Dockerfile multi-etapa | Cumple: servicios Java (Maven → JRE Alpine) y consola (Node → nginx) |
+| Usuario sin privilegios | Cumple en los servicios Java (`app`), OpenAS2 (UID 1000) y PostgreSQL, que cede los privilegios al arrancar. Excepciones aceptadas, sin puertos publicados: el proceso maestro de nginx abre los puertos 80 y 443 como root y sus trabajadores corren sin privilegios; `backup` corre como root para escribir los volcados en la carpeta del equipo `backups/`, cuyo dueño cambia según la máquina; `as2-certs` genera los certificados de prueba y termina; Mailpit es una imagen de terceros solo del perfil `demo`, publicada en `127.0.0.1` |
+| Comprobación de salud | Cumple en la base, los seis servicios, el proxy, OpenAS2 y Mailpit. `backup` es un bucle sin puerto y `as2-certs` termina al generar los certificados |
+| Reinicio y logs | `restart: unless-stopped` y rotación de 10 MB × 14 archivos en todos los contenedores |
+| Puertos | Solo el proxy publica 80 y 443; la prueba de humo lo verifica |
+| Volúmenes | `as2-platform_dbdata`, `as2-platform_as2data` y `as2-platform_as2certs`: Compose antepone el nombre del proyecto. No se renombran a `as2platform-*`, porque un nombre nuevo dejaría huérfanos los datos de las instalaciones existentes, incluido el servidor de Azure |
+| `.env.example` sin secretos | Agregado; antes solo existía el `.env` generado |
+| Secretos fuera de los logs | `init-env.sh` ya no imprime la contraseña del administrador cuando no corre en una terminal: el pipeline la mostraba en el log de cada ejecución |
+| Prueba de humo | Ampliada con el tablero y el envío AS2 con su MDN |
 
 ## API con Newman
 
