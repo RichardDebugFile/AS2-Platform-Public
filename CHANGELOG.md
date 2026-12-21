@@ -7,6 +7,15 @@ Qué cambia en cada versión y para qué sirve. Escrito para quien administra o 
 ## Sin publicar
 
 ### Novedades
+- Consola más clara (HU-25). Inicio abre con "Requiere atención": los documentos con error, cada uno
+  enlazado a su detalle, y los certificados por caducar; las cifras se comparan con el periodo anterior.
+  Un documento con error dice la causa registrada y qué hacer. La ficha del socio guarda todas sus pestañas
+  con un solo botón, marca las que tienen cambios y configura el MDN en un solo lugar; las acciones de
+  baja y borrado quedan en "Más acciones".
+- Carga, menú y movimiento (HU-25). Esqueletos mientras cargan las tablas, estados vacíos con el siguiente
+  paso, barra lateral que se pliega a iconos (y se recuerda), menú desde un botón en pantallas angostas,
+  el mismo selector de idioma en toda la consola y animaciones breves que se apagan con "reducir
+  movimiento" del sistema.
 - Indicador de estado único en la consola (HU-25). Documentos, bitácora, socios, carpetas, certificados,
   usuarios y estado del sistema muestran el estado con una forma, un color y un texto; el código técnico
   aparece al pasar el cursor. Los documentos usan la misma clasificación que el tablero de Inicio.
