@@ -26,7 +26,10 @@ services:
     environment: *jvm
   as2-adapter:
     <<: *java
-    environment: *jvm
+    environment:
+      <<: *jvm
+      # Sin el envío de prueba a OpenAS2 en el servidor público (HU-23, AS2-163).
+      AS2_SPIKE_ENABLED: "false"
   gateway:
     <<: *java
     environment: *jvm

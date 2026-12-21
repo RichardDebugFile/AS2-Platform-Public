@@ -158,6 +158,9 @@ En Git Bash, los comandos manuales que pasan rutas del contenedor a `docker` (po
 ## Variables (`.env`)
 
 `.env.example` lista todas las variables, con las de secreto vacías. `init-env.sh` genera el `.env` real.
+El stack arranca auth-service, partners-service y alerts-service con `APP_REQUIRE_SECRETS=true`: sin sus
+claves, o con la contraseña de ejemplo del administrador, el servicio no arranca en lugar de usar claves
+temporales como en desarrollo.
 
 | Variable | Uso |
 |---|---|
@@ -167,6 +170,7 @@ En Git Bash, los comandos manuales que pasan rutas del contenedor a `docker` (po
 | `AUTH_MFA_SECRET_KEY` | Clave AES de los secretos MFA |
 | `PARTNERS_SECRET_KEY` | Clave AES de las claves de autenticación básica de los socios (se añade a un `.env` existente) |
 | `ADMIN_USER`, `ADMIN_PASSWORD`, `ADMIN_EMAIL` | Administrador inicial |
+| `AS2_SPIKE_ENABLED` | Envío de prueba a OpenAS2 desde la consola (por defecto `true`; el servidor de Azure lo apaga) |
 | `BACKUP_INTERVAL_SECONDS`, `BACKUP_RETENTION_DAYS` | Frecuencia y retención del respaldo (opcionales) |
 | `ERP_SHARED_PATH` | Ruta del host donde está montado el recurso compartido del ERP (opcional; por defecto `./shared`) |
 | `AS2_OUR_AS2_ID`, `AS2_MDN_ADDRESS` | Identificador AS2 de la plataforma y dirección para solicitar acuses |

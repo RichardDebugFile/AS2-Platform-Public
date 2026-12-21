@@ -92,6 +92,13 @@ class JwtServiceTest {
     }
 
     @Test
+    void conClavesObligatorias_sinPar_noArranca() {
+        assertThatThrownBy(() -> new KeyService("", "", true))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("son obligatorias");
+    }
+
+    @Test
     void pemCorrupto_impideArrancar() {
         assertThatThrownBy(() -> new KeyService("no-es-pem", "tampoco"))
                 .isInstanceOf(IllegalStateException.class);

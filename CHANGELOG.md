@@ -23,6 +23,11 @@ Qué cambia en cada versión y para qué sirve. Escrito para quien administra o 
   la aprobación del administrador en GitHub; al aprobarla se enciende la máquina si estaba apagada, se
   respalda la base, se despliega con reversión automática y se comprueba la plataforma desde internet.
 
+### Seguridad
+- Claves obligatorias en el stack (HU-23). auth-service, partners-service y alerts-service no arrancan sin
+  sus claves de cifrado, sin el par RSA de los JWT o con la contraseña de ejemplo del administrador; en
+  desarrollo siguen usando claves temporales. El servidor de Azure apaga el envío de prueba a OpenAS2.
+
 ### Correcciones
 - `init-env.sh` ya no muestra la contraseña del administrador cuando no corre en una terminal, para que no
   quede en los logs del pipeline; sigue disponible en `ADMIN_PASSWORD` del `.env`.
