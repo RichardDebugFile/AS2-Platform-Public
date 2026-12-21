@@ -17,7 +17,8 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -41,16 +42,18 @@ public class EmailChannelSender {
     private final SmtpConfigService smtp;
     private final Clock clock;
     private final DateTimeFormatter when;
+    private final TransactionTemplate tx;
 
     public EmailChannelSender(AlertNotificationRepository notifications, AlertSubscriptionRepository subscriptions,
             DeliveryAttemptRepository attempts, SmtpConfigService smtp, Clock clock,
-            @Value("${alerts.zone:America/Guayaquil}") String zone) {
+            @Value("${alerts.zone:America/Guayaquil}") String zone, PlatformTransactionManager transactions) {
         this.notifications = notifications;
         this.subscriptions = subscriptions;
         this.attempts = attempts;
         this.smtp = smtp;
         this.clock = clock;
         this.when = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm", Locale.ROOT).withZone(ZoneId.of(zone));
+        this.tx = new TransactionTemplate(transactions);
     }
 
     @Scheduled(fixedDelayString = "${alerts.mail.dispatch-ms:5000}", initialDelayString = "${alerts.mail.dispatch-ms:5000}")
@@ -58,18 +61,24 @@ public class EmailChannelSender {
         dispatchPending();
     }
 
-    /** Envia un lote de avisos pendientes; devuelve cuantos proceso. */
-    @Transactional
+    /**
+     * Envia un lote de avisos pendientes; devuelve cuantos proceso. La transaccion se abre aqui y no con
+     * una anotacion: la tarea programada llama a este metodo desde la misma clase, sin pasar por el proxy,
+     * y sin transaccion el aviso enviado no quedaba guardado y se reenviaba en cada ciclo.
+     */
     public int dispatchPending() {
         if (!smtp.configured()) {
             return 0;
         }
-        List<AlertNotification> batch = notifications.findByStatusOldestFirst(NotificationStatus.PENDING,
-                PageRequest.of(0, BATCH));
-        for (AlertNotification n : batch) {
-            deliver(n);
-        }
-        return batch.size();
+        Integer processed = tx.execute(status -> {
+            List<AlertNotification> batch = notifications.findByStatusOldestFirst(NotificationStatus.PENDING,
+                    PageRequest.of(0, BATCH));
+            for (AlertNotification n : batch) {
+                deliver(n);
+            }
+            return batch.size();
+        });
+        return processed == null ? 0 : processed;
     }
 
     private void deliver(AlertNotification n) {

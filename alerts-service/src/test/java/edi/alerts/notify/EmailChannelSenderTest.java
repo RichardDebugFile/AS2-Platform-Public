@@ -115,6 +115,20 @@ class EmailChannelSenderTest extends AlertsIntegrationTest {
     }
 
     @Test
+    void laTareaProgramada_guardaElAvisoComoEnviado() throws Exception {
+        configureSmtp();
+        subscriptions.save(new AlertSubscription(rule, "ops@example.com", START, "admin"));
+        AlertNotification n = raise("k6");
+
+        sender.scheduled();
+        sender.scheduled();
+
+        assertThat(notifications.findById(n.getId()).orElseThrow().getStatus()).isEqualTo(NotificationStatus.SENT);
+        assertThat(smtp.received()).hasSize(1);
+        assertThat(attempts.findByNotificationIdOrderByAttemptedAtDesc(n.getId())).hasSize(1);
+    }
+
+    @Test
     void servidorQueNoResponde_quedaFallidoConLaCausa() throws Exception {
         configureSmtp();
         subscriptions.save(new AlertSubscription(rule, "ops@example.com", START, "admin"));
