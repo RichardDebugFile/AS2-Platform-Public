@@ -211,6 +211,7 @@
       "size": "Size"
     },
     "empty": "No documents for these filters",
+    "emptyNone": "There are no documents in the repository yet.",
     "detail": {
       "title": "Document {{type}} · {{partner}}",
       "summary": "Summary",

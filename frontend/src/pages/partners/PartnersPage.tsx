@@ -7,7 +7,9 @@ import { hasAnyRole, useAuthStore } from "../../store/authStore";
 import { usePartnersStore, type Partner } from "../../store/partnersStore";
 import PartnerDrawer from "./PartnerDrawer";
 import { STATE_COLOR } from "./folderStyles";
+import EmptyState from "../../components/EmptyState";
 import StatusIndicator from "../../components/StatusIndicator";
+import { tableStates } from "../../components/tableStates";
 import { folderHealthLevel } from "../../components/status";
 
 /** Socios comerciales: todos los roles consultan; ADMIN y OPERATOR registran y editan. */
@@ -138,6 +140,27 @@ export default function PartnersPage() {
         },
     ];
 
+    // Vacío con el siguiente paso: quitar la búsqueda o registrar el primer socio (AS2-148).
+    let emptyState = <EmptyState message={t(showInactive ? "list.emptyInactive" : "list.empty")} />;
+    if (query.trim()) {
+        emptyState = (
+            <EmptyState
+                message={t("list.noMatch", { query: query.trim() })}
+                actionLabel={t("list.clearSearch")}
+                onAction={() => setQuery("")}
+            />
+        );
+    } else if (canEdit && !showInactive) {
+        emptyState = (
+            <EmptyState
+                message={t("list.empty")}
+                actionLabel={t("list.new")}
+                actionIcon={<PlusOutlined />}
+                onAction={() => setDrawer({ partner: null })}
+            />
+        );
+    }
+
     return (
         <>
             <div className="page-toolbar">
@@ -153,6 +176,7 @@ export default function PartnersPage() {
                     <Input.Search
                         allowClear
                         placeholder={t("list.search")}
+                        value={query}
                         onChange={(e) => setQuery(e.target.value)}
                         onSearch={setQuery}
                         style={{ width: 320 }}
@@ -170,8 +194,7 @@ export default function PartnersPage() {
                 rowKey="id"
                 columns={columns}
                 dataSource={visible}
-                loading={loading}
-                locale={{ emptyText: t("list.empty") }}
+                {...tableStates(loading, visible.length, emptyState)}
                 pagination={{ pageSize: 20, hideOnSinglePage: true }}
                 scroll={{ x: true }}
             />

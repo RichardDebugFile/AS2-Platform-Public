@@ -48,7 +48,11 @@
     "audit": "Bitácora de auditoría",
     "administration": "Administración",
     "users": "Usuarios",
-    "system": "Estado del sistema"
+    "system": "Estado del sistema",
+    "main": "Menú principal",
+    "open": "Abrir el menú",
+    "collapse": "Plegar el menú",
+    "expand": "Desplegar el menú"
   },
   "userMenu": {
     "logout": "Cerrar sesión"

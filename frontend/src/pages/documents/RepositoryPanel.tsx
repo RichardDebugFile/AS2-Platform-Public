@@ -1,5 +1,5 @@
 import { PlusOutlined, SearchOutlined } from "@ant-design/icons";
-import { Alert, Button, Card, Col, DatePicker, Empty, Form, Input, Row, Select, Space, Statistic, Table, Tag, Typography } from "antd";
+import { Alert, Button, Card, Col, DatePicker, Form, Input, Row, Select, Space, Statistic, Table, Tag, Typography } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import type { Dayjs } from "dayjs";
 import { useCallback, useEffect, useState } from "react";
@@ -25,6 +25,8 @@ import { DirectionTag, StatusTag } from "./documentTags";
 import IngestModal from "./IngestModal";
 import StatusIndicator from "../../components/StatusIndicator";
 import UnavailableState from "../../components/UnavailableState";
+import EmptyState from "../../components/EmptyState";
+import { tableStates } from "../../components/tableStates";
 import { copyNeedsAttention } from "../../components/status";
 
 interface Props {
@@ -113,6 +115,31 @@ export default function RepositoryPanel({ canEdit, canDelete, onOpenInViewer, pe
     }, [apply]);
 
     const reload = () => load(filter, page.current, page.pageSize);
+
+    const clearFilters = () => {
+        searchAsYouType.cancel();
+        form.resetFields();
+        setFilter({});
+        load({}, 1, page.pageSize);
+    };
+
+    // Sin documentos: con filtros se ofrece quitarlos; sin filtros, registrar el primero (AS2-148).
+    const filtered = Object.values(filter).some((v) => v !== undefined && v !== null && v !== "");
+    let emptyState = <EmptyState message={t("repository.emptyNone")} />;
+    if (filtered) {
+        emptyState = (
+            <EmptyState message={t("repository.empty")} actionLabel={t("repository.filters.clear")} onAction={clearFilters} />
+        );
+    } else if (canEdit) {
+        emptyState = (
+            <EmptyState
+                message={t("repository.emptyNone")}
+                actionLabel={t("repository.upload.open")}
+                actionIcon={<PlusOutlined />}
+                onAction={() => setUploading(true)}
+            />
+        );
+    }
     const when = (iso: string) => formatDateTime(iso, i18n.language);
 
     const columns: ColumnsType<EdiDocument> = [
@@ -243,14 +270,7 @@ export default function RepositoryPanel({ canEdit, canDelete, onOpenInViewer, pe
                     <Button type="primary" htmlType="submit" icon={<SearchOutlined />}>
                         {t("repository.filters.search")}
                     </Button>
-                    <Button
-                        onClick={() => {
-                            searchAsYouType.cancel();
-                            form.resetFields();
-                            setFilter({});
-                            load({}, 1, page.pageSize);
-                        }}
-                    >
+                    <Button onClick={clearFilters}>
                         {t("repository.filters.clear")}
                     </Button>
                     {canEdit && (
@@ -266,13 +286,8 @@ export default function RepositoryPanel({ canEdit, canDelete, onOpenInViewer, pe
                 rowKey="id"
                 columns={columns}
                 dataSource={rows}
-                loading={loading}
                 scroll={{ x: true }}
-                locale={{
-                    emptyText: error
-                        ? <UnavailableState detail={error} onRetry={reload} />
-                        : <Empty description={t("repository.empty")} />,
-                }}
+                {...tableStates(loading, rows.length, error ? <UnavailableState detail={error} onRetry={reload} /> : emptyState)}
                 onRow={(r) => ({ onClick: () => setSelected(r), style: { cursor: "pointer" } })}
                 pagination={{
                     current: page.current,

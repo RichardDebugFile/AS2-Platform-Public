@@ -2,21 +2,10 @@ import "@testing-library/jest-dom/vitest";
 import { cleanup } from "@testing-library/react";
 import { afterEach, beforeEach } from "vitest";
 import i18n from "./i18n";
+import { stubMatchMedia } from "./test/media";
 
-// jsdom no implementa matchMedia ni ResizeObserver, que usa Ant Design.
-if (!window.matchMedia) {
-    window.matchMedia = (query: string) =>
-        ({
-            matches: false,
-            media: query,
-            onchange: null,
-            addListener: () => {},
-            removeListener: () => {},
-            addEventListener: () => {},
-            removeEventListener: () => {},
-            dispatchEvent: () => false,
-        }) as MediaQueryList;
-}
+// jsdom no implementa matchMedia ni ResizeObserver, que usa Ant Design (ver test/media.ts).
+stubMatchMedia();
 if (!("ResizeObserver" in window)) {
     class ResizeObserverStub {
         observe() {}
@@ -27,6 +16,7 @@ if (!("ResizeObserver" in window)) {
 }
 
 beforeEach(async () => {
+    stubMatchMedia();
     await i18n.changeLanguage("es");
 });
 

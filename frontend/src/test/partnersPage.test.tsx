@@ -105,7 +105,11 @@ describe("pantalla de socios", () => {
         await screen.findByText("SOCIO-A");
         fireEvent.change(screen.getByPlaceholderText("Buscar por identificador o nombre"), { target: { value: "otro" } });
         expect(screen.queryByText("SOCIO-A")).not.toBeInTheDocument();
-        expect(screen.getByText("No hay socios registrados")).toBeInTheDocument();
+        expect(screen.getByText('Ningún socio coincide con "otro"')).toBeInTheDocument();
+
+        fireEvent.click(screen.getByRole("button", { name: "Quitar la búsqueda" }));
+        expect(await screen.findByText("SOCIO-A")).toBeInTheDocument();
+        expect(screen.getByPlaceholderText("Buscar por identificador o nombre")).toHaveValue("");
     });
 
     it("un AUDITOR solo consulta: sin alta, sin baja y el detalle en solo lectura", async () => {

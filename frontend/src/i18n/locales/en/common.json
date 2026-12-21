@@ -48,7 +48,11 @@
     "audit": "Audit log",
     "administration": "Administration",
     "users": "Users",
-    "system": "System status"
+    "system": "System status",
+    "main": "Main menu",
+    "open": "Open the menu",
+    "collapse": "Collapse the menu",
+    "expand": "Expand the menu"
   },
   "userMenu": {
     "logout": "Sign out"

@@ -6,6 +6,9 @@
     "active": "Active",
     "inactive": "Deactivated",
     "empty": "No partners registered",
+    "emptyInactive": "There are no deactivated partners",
+    "noMatch": "No partner matches \"{{query}}\"",
+    "clearSearch": "Clear the search",
     "columns": {
       "as2Name": "AS2 identifier",
       "partnerName": "Name",

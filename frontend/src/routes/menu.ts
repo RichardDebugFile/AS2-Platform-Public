@@ -1,3 +1,14 @@
+import {
+    AuditOutlined,
+    CloudServerOutlined,
+    DashboardOutlined,
+    FileTextOutlined,
+    HomeOutlined,
+    MailOutlined,
+    TeamOutlined,
+    UserOutlined,
+} from "@ant-design/icons";
+import type { ComponentType } from "react";
 import type { Role } from "../store/authStore";
 
 export interface MenuEntry {
@@ -7,6 +18,8 @@ export interface MenuEntry {
     label: string;
     /** Roles que la ven; sin roles = todos los autenticados. */
     roles?: readonly Role[];
+    /** Icono del menu: con la barra plegada es lo unico que se ve (el nombre sale al pasar el cursor). */
+    icon: ComponentType;
 }
 
 export interface MenuSection {
@@ -25,30 +38,42 @@ export const ADMIN_ONLY: readonly Role[] = ["ADMIN"];
  * pagina (F5) mostraria la respuesta del API en lugar de la consola.
  */
 export const MENU: MenuSection[] = [
-    { key: "operation", label: "nav.operation", entries: [{ path: "/dashboard", label: "nav.home" }] },
-    { key: "partners", label: "nav.partnersGroup", entries: [
-        { path: "/partners", label: "nav.partners" },
-        { path: "/server-profile", label: "diagnostics.profile" },
-    ] },
-    { key: "documents", label: "nav.documentsGroup", entries: [{ path: "/documents", label: "nav.documents" }] },
+    {
+        key: "operation",
+        label: "nav.operation",
+        entries: [{ path: "/dashboard", label: "nav.home", icon: HomeOutlined }],
+    },
+    {
+        key: "partners",
+        label: "nav.partnersGroup",
+        entries: [
+            { path: "/partners", label: "nav.partners", icon: TeamOutlined },
+            { path: "/server-profile", label: "diagnostics.profile", icon: CloudServerOutlined },
+        ],
+    },
+    {
+        key: "documents",
+        label: "nav.documentsGroup",
+        entries: [{ path: "/documents", label: "nav.documents", icon: FileTextOutlined }],
+    },
     // Alertas (HU-21): por ahora solo la configuracion del correo (AS2-106), que es de ADMIN.
     {
         key: "alerts",
         label: "nav.alertsGroup",
-        entries: [{ path: "/alerts/smtp", label: "nav.smtp", roles: ADMIN_ONLY }],
+        entries: [{ path: "/alerts/smtp", label: "nav.smtp", roles: ADMIN_ONLY, icon: MailOutlined }],
     },
     {
         key: "audit",
         label: "nav.auditGroup",
         entries: [
-            { path: "/audit", label: "nav.audit" },
-            { path: "/system-status", label: "nav.system" },
+            { path: "/audit", label: "nav.audit", icon: AuditOutlined },
+            { path: "/system-status", label: "nav.system", icon: DashboardOutlined },
         ],
     },
     {
         key: "administration",
         label: "nav.administration",
-        entries: [{ path: "/admin/users", label: "nav.users", roles: ADMIN_ONLY }],
+        entries: [{ path: "/admin/users", label: "nav.users", roles: ADMIN_ONLY, icon: UserOutlined }],
     },
 ];
 

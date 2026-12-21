@@ -6,6 +6,9 @@
     "active": "Activos",
     "inactive": "Dados de baja",
     "empty": "No hay socios registrados",
+    "emptyInactive": "No hay socios dados de baja",
+    "noMatch": "Ningún socio coincide con \"{{query}}\"",
+    "clearSearch": "Quitar la búsqueda",
     "columns": {
       "as2Name": "Identificador AS2",
       "partnerName": "Nombre",

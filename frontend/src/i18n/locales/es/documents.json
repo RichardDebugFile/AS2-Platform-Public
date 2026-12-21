@@ -211,6 +211,7 @@
       "size": "Tamaño"
     },
     "empty": "No hay documentos para estos filtros",
+    "emptyNone": "Todavía no hay documentos en el repositorio.",
     "detail": {
       "title": "Documento {{type}} · {{partner}}",
       "summary": "Resumen",

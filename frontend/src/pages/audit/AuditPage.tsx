@@ -1,5 +1,5 @@
 import { DownloadOutlined, SearchOutlined } from "@ant-design/icons";
-import { App, Button, DatePicker, Descriptions, Empty, Form, Input, Select, Space, Table, Tag, Typography } from "antd";
+import { App, Button, DatePicker, Descriptions, Form, Input, Select, Space, Table, Tag, Typography } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
@@ -7,7 +7,9 @@ import { useAuditStore, type AuditEvent } from "../../store/auditStore";
 import { formatDateTime } from "../../utils/dateTime";
 import { useSearchAsYouType } from "../../hooks/useSearchAsYouType";
 import { toFilters, type FilterForm } from "./auditFilters";
+import EmptyState from "../../components/EmptyState";
 import StatusIndicator from "../../components/StatusIndicator";
+import { tableStates } from "../../components/tableStates";
 
 /** Texto de un valor anterior o nuevo en la tabla de cambios. */
 function shown(v: unknown): string {
@@ -40,6 +42,12 @@ export default function AuditPage() {
         void fetchEvents({}, 0, 20);
         void fetchEventTypes();
     }, [fetchEvents, fetchEventTypes]);
+
+    const clearFilters = () => {
+        searchAsYouType.cancel();
+        form.resetFields();
+        void fetchEvents({}, 0, pagination.pageSize);
+    };
 
     const typeLabel = (type: string) => t(`types.${type}`, { defaultValue: type });
     const when = (iso: string) => formatDateTime(iso, i18n.language);
@@ -148,13 +156,7 @@ export default function AuditPage() {
                     <Button type="primary" htmlType="submit" icon={<SearchOutlined />}>
                         {t("filters.search")}
                     </Button>
-                    <Button
-                        onClick={() => {
-                            searchAsYouType.cancel();
-                            form.resetFields();
-                            void fetchEvents({}, 0, pagination.pageSize);
-                        }}
-                    >
+                    <Button onClick={clearFilters}>
                         {t("filters.clear")}
                     </Button>
                     <Button icon={<DownloadOutlined />} onClick={() => void onExport()}>
@@ -167,8 +169,11 @@ export default function AuditPage() {
                 rowKey="id"
                 columns={columns}
                 dataSource={events}
-                loading={loading}
-                locale={{ emptyText: <Empty description={t("empty")} /> }}
+                {...tableStates(
+                    loading,
+                    events.length,
+                    <EmptyState message={t("empty")} actionLabel={t("filters.clear")} onAction={clearFilters} />,
+                )}
                 expandable={{ expandedRowRender: expanded }}
                 scroll={{ x: true }}
                 pagination={{
