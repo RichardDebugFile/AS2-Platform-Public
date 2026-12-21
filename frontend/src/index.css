@@ -479,3 +479,16 @@ body {
 .status-warning { --status-text: var(--as2-status-warning-text); --status-bg: var(--as2-status-warning-bg); --status-border: var(--as2-status-warning-border); }
 .status-error { --status-text: var(--as2-status-error-text); --status-bg: var(--as2-status-error-bg); --status-border: var(--as2-status-error-border); }
 .status-neutral { --status-text: var(--as2-status-neutral-text); --status-bg: var(--as2-status-neutral-bg); --status-border: var(--as2-status-neutral-border); }
+
+/* Consola de demostración (HU-23, AS2-164). */
+.demo-banner {
+    position: sticky;
+    top: 0;
+    z-index: 1000;
+    padding: 6px 16px;
+    background: var(--as2-status-warning-bg);
+    color: var(--as2-status-warning-text);
+    border-bottom: 1px solid var(--as2-status-warning-border);
+    font-size: 13px;
+    text-align: center;
+}

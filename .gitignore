@@ -28,6 +28,7 @@ Thumbs.db
 # --- Node ---
 node_modules/
 frontend/dist/
+frontend/dist-demo/
 
 # --- Configuracion local y material sensible (NUNCA versionar) ---
 **/application-local.yml
