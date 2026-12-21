@@ -1,0 +1,93 @@
+name: Imágenes de la plataforma
+
+on:
+  pull_request:
+    branches: [main, develop]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Construir las dos imágenes del mismo commit
+        id: build_images
+        run: |
+          docker build -f deploy/docker/Dockerfile -t "as2-platform-services:$GITHUB_SHA" .
+          docker build -f deploy/docker/Dockerfile.frontend -t "as2-platform-console:$GITHUB_SHA" .
+      - name: Escanear los servicios Java
+        uses: aquasecurity/trivy-action@a9c7b0f06e461e9d4b4d1711f154ee024b8d7ab8 # v0.36.0
+        with:
+          image-ref: as2-platform-services:${{ github.sha }}
+          scanners: vuln
+          severity: CRITICAL
+          exit-code: '1'
+          format: table
+      - name: Escanear la consola
+        if: ${{ !cancelled() && steps.build_images.outcome == 'success' }}
+        uses: aquasecurity/trivy-action@a9c7b0f06e461e9d4b4d1711f154ee024b8d7ab8 # v0.36.0
+        with:
+          image-ref: as2-platform-console:${{ github.sha }}
+          scanners: vuln
+          severity: CRITICAL
+          exit-code: '1'
+          format: table
+      - name: Empaquetar las imágenes aprobadas
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          docker save "as2-platform-services:$GITHUB_SHA" "as2-platform-console:$GITHUB_SHA" |
+            gzip -1 > "$RUNNER_TEMP/as2-images.tar.gz"
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        with:
+          name: as2-images
+          path: ${{ runner.temp }}/as2-images.tar.gz
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+
+  publish:
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      packages: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: as2-images
+      - name: Publicar en GHCR con la etiqueta del commit
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          docker load -i as2-images.tar.gz
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          trap 'docker logout ghcr.io >/dev/null' EXIT
+          for component in services console; do
+            local_image="as2-platform-$component:$GITHUB_SHA"
+            package="ghcr.io/${GITHUB_REPOSITORY,,}-$component:$GITHUB_SHA"
+            docker tag "$local_image" "$package"
+            docker push "$package"
+          done
+
+  rollback:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Probar despliegue y reversión con PostgreSQL aislado
+        run: bash deploy/azure/test-deploy.sh

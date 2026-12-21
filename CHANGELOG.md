@@ -16,6 +16,12 @@ Qué cambia en cada versión y para qué sirve. Escrito para quien administra o 
   abre `https://localhost`; `stop.bat` la detiene sin borrar datos. El modo desarrollo pasa a
   `scripts\win\dev-start.bat`, `dev-stop.bat` y `dev-build.bat`, y se quitan los siete lanzadores por
   servicio que ya no se usaban (AS2-148).
+- Despliegue en una máquina virtual de Azure (HU-22). `deploy/azure` crea la infraestructura, prepara el
+  servidor, obtiene y renueva un certificado de Let's Encrypt y apaga la máquina cada noche. `smoke-test.sh` también comprueba un
+  servidor con nombre público (`SMOKE_HOST`).
+- Entrega continua a Azure (HU-22). Cada versión que llega a `main` queda lista para desplegar y espera
+  la aprobación del administrador en GitHub; al aprobarla se enciende la máquina si estaba apagada, se
+  respalda la base, se despliega con reversión automática y se comprueba la plataforma desde internet.
 
 ### Correcciones
 - En el modo desarrollo de Windows, Estado del sistema e Inicio decían "No se pudo conectar con el

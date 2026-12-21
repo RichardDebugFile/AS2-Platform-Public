@@ -1,0 +1,44 @@
+# Ajustes para el servidor de Azure (HU-22), encima de deploy/docker/docker-compose.yml. Se activa en
+# el .env del servidor con:
+#   COMPOSE_FILE=docker-compose.yml:/opt/as2/azure/docker-compose.azure.yml
+#   AS2_VERSION=<version de las imagenes>
+# Los limites suman 3 GB: caben en una maquina de 4 GB junto con el sistema y Docker.
+
+x-java: &java
+  image: as2-platform-services:${AS2_VERSION:?Indique la version a ejecutar}
+  mem_limit: 448m
+
+x-jvm: &jvm
+  JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=50.0 -XX:+UseSerialGC"
+
+services:
+  auth-service:
+    <<: *java
+    environment: *jvm
+  partners-service:
+    <<: *java
+    environment: *jvm
+  documents-service:
+    <<: *java
+    environment: *jvm
+  alerts-service:
+    <<: *java
+    environment: *jvm
+  as2-adapter:
+    <<: *java
+    environment: *jvm
+  gateway:
+    <<: *java
+    environment: *jvm
+
+  db:
+    mem_limit: 256m
+  backup:
+    mem_limit: 64m
+
+  proxy:
+    image: as2-platform-console:${AS2_VERSION:?Indique la version a ejecutar}
+    mem_limit: 64m
+    volumes:
+      # Validacion de Let's Encrypt por HTTP (la escribe certbot en el servidor).
+      - ${ACME_WEBROOT:-/opt/as2/acme}:/var/www/acme:ro
