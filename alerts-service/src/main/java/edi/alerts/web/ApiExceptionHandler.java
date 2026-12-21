@@ -1,7 +1,10 @@
 package edi.alerts.web;
 
+import edi.alerts.ConflictException;
+import edi.alerts.data.DataQueryException;
 import edi.alerts.smtp.SmtpNotConfiguredException;
 import edi.alerts.smtp.SmtpSendException;
+import java.util.NoSuchElementException;
 import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -41,6 +44,23 @@ public class ApiExceptionHandler {
     ResponseEntity<ApiError> onUnreadable(HttpMessageNotReadableException e) {
         log.warn("Cuerpo no legible: {}", e.getMostSpecificCause().getMessage());
         return error(HttpStatus.BAD_REQUEST, BAD_REQUEST, "El cuerpo de la peticion falta o no se puede leer");
+    }
+
+    @ExceptionHandler(NoSuchElementException.class)
+    ResponseEntity<ApiError> onNotFound(NoSuchElementException e) {
+        return error(HttpStatus.NOT_FOUND, "NOT_FOUND", e.getMessage());
+    }
+
+    @ExceptionHandler(ConflictException.class)
+    ResponseEntity<ApiError> onConflict(ConflictException e) {
+        return error(HttpStatus.CONFLICT, "CONFLICT", e.getMessage());
+    }
+
+    /** La consulta de una regla DATA no se pudo ejecutar: la causa ayuda a corregirla. */
+    @ExceptionHandler(DataQueryException.class)
+    ResponseEntity<ApiError> onDataQuery(DataQueryException e) {
+        log.info("Consulta DATA fallida: {}", e.getMessage());
+        return error(HttpStatus.valueOf(422), "DATA_QUERY_FAILED", e.getMessage());
     }
 
     @ExceptionHandler(SmtpNotConfiguredException.class)
