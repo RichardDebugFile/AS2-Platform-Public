@@ -6,6 +6,8 @@ import AuditPage from "../pages/audit/AuditPage";
 import DocumentsPage from "../pages/documents/DocumentsPage";
 import SystemPage from "../pages/system/SystemPage";
 import ServerProfilePage from "../pages/system/ServerProfilePage";
+import AlertRulesPage from "../pages/alerts/AlertRulesPage";
+import NotificationsPage from "../pages/alerts/NotificationsPage";
 import SmtpSettingsPage from "../pages/alerts/SmtpSettingsPage";
 import Login from "../pages/auth/Login";
 import AppLayout from "./AppLayout";
@@ -29,10 +31,12 @@ export default function AppRoutes() {
                     <Route path="/audit" element={<AuditPage />} />
                     <Route path="/system-status" element={<SystemPage />} />
                     <Route path="/server-profile" element={<ServerProfilePage />} />
+                    <Route path="/alerts/notifications" element={<NotificationsPage />} />
+                    <Route path="/alerts/rules" element={<AlertRulesPage />} />
+                    <Route path="/alerts" element={<Navigate to="/alerts/notifications" replace />} />
                     <Route element={<RequireRole allowedRoles={ADMIN_ONLY} />}>
                         <Route path="/admin/users" element={<UsersPage />} />
                         <Route path="/alerts/smtp" element={<SmtpSettingsPage />} />
-                        <Route path="/alerts" element={<Navigate to="/alerts/smtp" replace />} />
                     </Route>
                 </Route>
             </Route>

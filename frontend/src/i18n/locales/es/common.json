@@ -43,6 +43,8 @@
     "documentsGroup": "Documentos",
     "documents": "Documentos EDI",
     "alertsGroup": "Alertas",
+    "alertNotifications": "Avisos",
+    "alertRules": "Reglas de alerta",
     "smtp": "Configuración de correo",
     "auditGroup": "Auditoría",
     "audit": "Bitácora de auditoría",
