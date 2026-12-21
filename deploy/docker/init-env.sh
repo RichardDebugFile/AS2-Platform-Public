@@ -46,7 +46,12 @@ ADMIN_PASSWORD=$admin_password
 ADMIN_EMAIL=admin@example.com
 ENV
     rm -rf "$tmp"
-    echo ".env creado. Usuario inicial: admin / $admin_password (cambiela tras el primer ingreso)."
+    # La contrasena solo se muestra en una terminal: en un pipeline o redirigida quedaria en los logs.
+    if [ -t 1 ]; then
+        echo ".env creado. Usuario inicial: admin / $admin_password (cambiela tras el primer ingreso)."
+    else
+        echo ".env creado. Usuario inicial: admin; la contrasena esta en ADMIN_PASSWORD de deploy/docker/.env."
+    fi
 else
     echo ".env ya existe: se conserva."
 fi
