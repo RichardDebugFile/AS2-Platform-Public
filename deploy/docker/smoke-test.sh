@@ -2,6 +2,7 @@
 # Verifica los criterios de aceptacion de HU-07 (y las carpetas de HU-09) sobre el entorno levantado
 # con docker compose.
 # Uso: ./smoke-test.sh   (desde deploy/docker, con el entorno arriba)
+# En un servidor con nombre publico y certificado de una CA: SMOKE_HOST=<nombre> ./smoke-test.sh
 # En GitHub Actions cada resultado queda ademas como anotacion del job.
 set -uo pipefail
 cd "$(dirname "$0")"
@@ -10,18 +11,21 @@ set -a; . ./.env; set +a
 # (MSYS_NO_PATHCONV no sirve aqui: curl.exe necesita la conversion de la ruta de mktemp.)
 export MSYS2_ARG_CONV_EXCL="/bin/;/mnt/;/opt/;/usr/local/"
 HTTP_PORT="${HTTP_PORT:-80}"; HTTPS_PORT="${HTTPS_PORT:-443}"
-BASE="https://localhost:$HTTPS_PORT"
+HOST="${SMOKE_HOST:-localhost}"
+BASE="https://$HOST:$HTTPS_PORT"
 # Origin como lo envia el navegador desde la consola: sin el puerto cuando es el 443.
 ORIGIN="https://${SERVER_NAME:-localhost}"; [ "$HTTPS_PORT" = "443" ] || ORIGIN="$ORIGIN:$HTTPS_PORT"
-CURL=(curl -sS --max-time 15 --cacert certs/tls.crt -H "Origin: $ORIGIN")
+CURL=(curl -sS --max-time 15 -H "Origin: $ORIGIN")
+# En local se confia solo en el certificado autofirmado; con SMOKE_HOST, en las CA del sistema.
+[ -n "${SMOKE_HOST:-}" ] || CURL+=(--cacert certs/tls.crt)
 fallos=0
 
 ok()   { echo "OK    $1"; [ -n "${GITHUB_ACTIONS:-}" ] && echo "::notice title=HU-07 OK::$1"; return 0; }
 fail() { echo "FALLA $1"; [ -n "${GITHUB_ACTIONS:-}" ] && echo "::error title=HU-07 FALLA::$1"; fallos=$((fallos + 1)); }
 
 # 1. HTTP redirige a HTTPS
-loc="$(curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' "http://localhost:$HTTP_PORT/partners")"
-[[ "$loc" == "301 https://localhost:$HTTPS_PORT/partners" ]] && ok "HTTP redirige a HTTPS ($loc)" || fail "HTTP no redirige a HTTPS: $loc"
+loc="$(curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' "http://$HOST:$HTTP_PORT/partners")"
+[[ "$loc" == "301 https://$HOST:$HTTPS_PORT/partners" ]] && ok "HTTP redirige a HTTPS ($loc)" || fail "HTTP no redirige a HTTPS: $loc"
 
 # 2. HTTPS con certificado valido para el nombre (se valida contra certs/tls.crt) y la consola responde
 if "${CURL[@]}" "$BASE/" | grep -q 'id="root"'; then ok "HTTPS con certificado valido sirve la consola"; else fail "HTTPS o certificado invalido"; fi
@@ -35,7 +39,7 @@ publicados="$(docker compose ps --format '{{.Service}}{{range .Publishers}}{{if 
     | awk 'NF > 1 && $1 != "mailpit" {print $1}' | sort -u | tr '\n' ' ')"
 [ "$publicados" = "proxy " ] && ok "Solo el proxy publica puertos" || fail "Servicios con puertos publicados: $publicados"
 for p in 5432 8083 8765; do
-    if (exec 3<>"/dev/tcp/127.0.0.1/$p") 2>/dev/null; then fail "El puerto $p es alcanzable desde fuera"; else ok "Puerto $p cerrado desde fuera"; fi
+    if timeout 5 bash -c "exec 3<>/dev/tcp/${SMOKE_HOST:-127.0.0.1}/$p" 2>/dev/null; then fail "El puerto $p es alcanzable desde fuera"; else ok "Puerto $p cerrado desde fuera"; fi
 done
 
 # 4. API protegida por el gateway a traves del proxy

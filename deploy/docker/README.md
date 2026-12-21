@@ -169,6 +169,10 @@ Mismo procedimiento con `SERVER_NAME` = dominio público. Se reemplazan `certs/t
 `certs/tls.key` por los de una CA pública (por ejemplo, Let's Encrypt) y se reinicia `proxy`. El
 cortafuegos solo debe abrir 22 (SSH por clave), 80 y 443.
 
+Para una máquina virtual de Azure, con certificado de Let's Encrypt que se renueva solo, siga
+[`deploy/azure`](../azure/README.md). `SMOKE_HOST=<dominio> ./smoke-test.sh` comprueba el servidor por su
+nombre público.
+
 ## Verificación automática
 
 El workflow `Docker` de GitHub Actions levanta el stack completo con el perfil `demo`. Ejecuta
