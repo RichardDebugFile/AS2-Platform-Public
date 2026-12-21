@@ -1,12 +1,27 @@
 name: Despliegue en la VM
+run-name: >-
+  Despliegue de ${{ github.event_name == 'workflow_run'
+  && github.event.workflow_run.display_title || inputs.version }}
 
+# Entrega continua: cada versión que llega a main y supera "Imágenes de la plataforma" queda en espera
+# de aprobación en el entorno protegido azure. Solo al aprobarla se toca el servidor. El botón manual
+# sirve para redesplegar una versión publicada concreta.
 on:
+  workflow_run:
+    workflows: [Imágenes de la plataforma]
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
     inputs:
       version:
         description: SHA del commit publicado en GHCR (40 caracteres)
         required: true
         type: string
+      keep_running:
+        description: Dejar la VM encendida si estaba apagada
+        required: false
+        type: boolean
+        default: false
 
 permissions: {}
 
@@ -14,25 +29,34 @@ defaults:
   run:
     shell: bash
 
+# Una sola espera a la vez: una versión nueva reemplaza a la que aún no se aprobó.
 concurrency:
   group: as2-azure-deploy
   cancel-in-progress: false
 
 jobs:
   deploy:
-    if: github.ref == 'refs/heads/main'
+    if: >-
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'workflow_run' &&
+       github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_branch == 'main' &&
+       github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 30
     environment: azure
     permissions:
       contents: read
       id-token: write
       packages: read
     env:
-      VERSION: ${{ inputs.version }}
+      VERSION: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || inputs.version }}
+      KEEP_RUNNING: ${{ github.event_name == 'workflow_dispatch' && inputs.keep_running || false }}
       AZURE_CORE_OUTPUT: none
       AZURE_RESOURCE_GROUP: ${{ secrets.AZURE_RESOURCE_GROUP }}
       AZURE_NSG: ${{ secrets.AZURE_NSG }}
+      AZURE_VM: ${{ vars.AZURE_VM_NAME || 'vm-as2' }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -43,6 +67,11 @@ jobs:
             echo "Indique el SHA de 40 caracteres de un commit publicado." >&2
             exit 2
           fi
+          {
+            echo "### Despliegue en Azure"
+            echo "- Versión: \`$VERSION\`"
+            echo "- Origen: $GITHUB_EVENT_NAME"
+          } >> "$GITHUB_STEP_SUMMARY"
       - name: Descargar ambas imágenes en el runner
         env:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -60,6 +89,19 @@ jobs:
           client-id: ${{ secrets.AZURE_CLIENT_ID }}
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      - name: Encender la VM si está apagada
+        id: vm
+        run: |
+          state=$(az vm get-instance-view -g "$AZURE_RESOURCE_GROUP" -n "$AZURE_VM" \
+            --query "instanceView.statuses[?starts_with(code, 'PowerState/')].code | [0]" -o tsv)
+          echo "Estado inicial de la VM: $state"
+          echo "- Estado inicial de la VM: \`${state#PowerState/}\`" >> "$GITHUB_STEP_SUMMARY"
+          if [[ $state == PowerState/running ]]; then
+            echo "was_off=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "was_off=true" >> "$GITHUB_OUTPUT"
+            az vm start -g "$AZURE_RESOURCE_GROUP" -n "$AZURE_VM" --only-show-errors
+          fi
       - name: Permitir SSH desde la IPv4 del runner
         id: ssh_rule
         run: |
@@ -88,14 +130,34 @@ jobs:
           ssh_vm=(ssh -i "$key" -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes
             -o "UserKnownHostsFile=$known_hosts" -o BatchMode=yes -o ConnectTimeout=5
             -o ServerAliveInterval=15 -o ServerAliveCountMax=3 "$DEPLOY_USER@$DEPLOY_HOST")
-          for attempt in {1..6}; do
+          # Una VM recién encendida tarda en aceptar SSH: hasta unos 3 minutos.
+          for attempt in {1..36}; do
             if "${ssh_vm[@]}" -n true; then break; fi
-            if [[ $attempt == 6 ]]; then exit 1; fi
-            sleep 3
+            if [[ $attempt == 36 ]]; then exit 1; fi
+            sleep 5
           done
           docker save "as2-platform-services:$VERSION" "as2-platform-console:$VERSION" |
             gzip -1 | "${ssh_vm[@]}" 'bash -o pipefail -c "gzip -dc | docker load"'
           "${ssh_vm[@]}" "bash -s -- $VERSION" < deploy/azure/deploy-version.sh
+      - name: Comprobar la plataforma desde internet
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+        run: |
+          base="https://$DEPLOY_HOST"
+          check() { echo "OK    $1"; echo "- OK: $1" >> "$GITHUB_STEP_SUMMARY"; }
+          redirect=$(curl -sS --max-time 15 -o /dev/null -w '%{http_code}' "http://$DEPLOY_HOST/")
+          [[ $redirect == 301 ]] || { echo "HTTP respondió $redirect en lugar de redirigir." >&2; exit 1; }
+          check "HTTP redirige a HTTPS"
+          for attempt in {1..12}; do
+            page=$(curl -fsS --max-time 15 "$base/" || true)
+            if grep -q 'id="root"' <<< "$page"; then break; fi
+            if [[ $attempt == 12 ]]; then echo "La consola no responde por HTTPS." >&2; exit 1; fi
+            sleep 5
+          done
+          check "La consola responde por HTTPS con un certificado válido"
+          api=$(curl -sS --max-time 15 -o /dev/null -w '%{http_code}' "$base/api/partners")
+          [[ $api == 401 ]] || { echo "La API sin sesión respondió $api." >&2; exit 1; }
+          check "La API exige sesión (401)"
       - name: Quitar el acceso temporal de SSH
         if: ${{ always() && steps.ssh_rule.outputs.name != '' }}
         env:
@@ -103,3 +165,8 @@ jobs:
         run: |
           az network nsg rule delete -g "$AZURE_RESOURCE_GROUP" --nsg-name "$AZURE_NSG" \
             -n "$RULE_NAME" --only-show-errors
+      - name: Volver a apagar la VM si estaba apagada
+        if: ${{ always() && steps.vm.outputs.was_off == 'true' && env.KEEP_RUNNING != 'true' }}
+        run: |
+          az vm deallocate -g "$AZURE_RESOURCE_GROUP" -n "$AZURE_VM" --no-wait --only-show-errors
+          echo "- La VM vuelve a quedar desasignada, como estaba antes del despliegue." >> "$GITHUB_STEP_SUMMARY"

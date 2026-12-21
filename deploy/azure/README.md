@@ -89,10 +89,35 @@ Cualquier CVE crítico bloquea la publicación. Un push a `main` publica ambas i
 completo como etiqueta tras superar los escaneos. En el PR se ejecutan la construcción, el escaneo y la
 prueba de despliegue y reversión con una base aislada.
 
-**Despliegue en la VM** se ejecuta desde **Actions → Run workflow** en `main`. Encienda la VM, indique
-el SHA publicado y apruebe el job en el entorno protegido `azure`. El runner autentica en GHCR con el
-token del job, descarga las dos imágenes y las transfiere por SSH. El servidor conserva las etiquetas
-locales de la versión en servicio para poder revertir.
+**Despliegue en la VM** funciona como entrega continua. Cuando una versión llega a `main` y
+**Imágenes de la plataforma** termina bien, el despliegue arranca solo con el SHA de ese commit y queda
+**esperando aprobación** en el entorno protegido `azure`. Hasta que se aprueba no toca Azure ni el
+servidor; si no se aprueba en 30 días, GitHub lo descarta. Una versión nueva que llega mientras otra espera
+la reemplaza. Para redesplegar una versión publicada concreta queda **Actions → Run workflow** en `main`,
+con su SHA.
+
+Al aprobarlo:
+
+1. Descarga las dos imágenes de GHCR con el token del job.
+2. Si la VM está desasignada, la enciende y espera a que acepte SSH.
+3. Abre el puerto 22 solo para la IPv4 del runner, transfiere las imágenes y ejecuta `deploy-version.sh`:
+   espera la base, respalda las cuatro bases, despliega y, si un servicio no queda sano, vuelve a la versión
+   anterior.
+4. Comprueba desde internet que HTTP redirige a HTTPS, que la consola responde con un certificado válido y
+   que la API exige sesión.
+5. Quita la regla de SSH y, si la VM estaba apagada, la vuelve a desasignar. En la ejecución manual,
+   **Dejar la VM encendida** la mantiene encendida hasta el apagado diario.
+
+El resumen del run muestra la versión, el estado inicial de la VM y las comprobaciones.
+
+### Configuración en GitHub
+
+En **Settings → Environments → azure**:
+
+- **Required reviewers**: el administrador. Es la aprobación que detiene cada despliegue. Sin
+  **Prevent self-review**, para que quien fusiona la release pueda aprobarla.
+- **Deployment branches and tags**: solo `main`.
+- Variable `AZURE_VM_NAME` si la máquina no se llama `vm-as2`.
 
 Configure estos secretos en el entorno `azure`:
 
@@ -104,13 +129,30 @@ Configure estos secretos en el entorno `azure`:
 | `DEPLOY_SSH_KEY` | Clave privada dedicada al entorno |
 | `DEPLOY_KNOWN_HOSTS` | Clave pública del host SSH, verificada por administración |
 
-La identidad federada tiene permisos sobre las reglas del NSG del servidor. El job usa la prioridad 130
-para una regla `gh-deploy-…` que permite únicamente la IPv4 del runner. El paso final la quita incluso si
-falla el despliegue. Si GitHub interrumpe el runner y el paso final queda sin ejecutar, quite la regla del
+La identidad federada tiene permisos sobre las reglas del NSG del servidor y un rol propio que solo
+permite consultar, encender y desasignar la máquina. Se crea una vez desde el equipo del administrador (en
+Git Bash, con `MSYS_NO_PATHCONV=1`), con el identificador de la aplicación de `AZURE_CLIENT_ID`:
+
+```bash
+grupo=$(az group show -n rg-as2-platform --query id -o tsv)
+az role definition create --role-definition "{
+  \"Name\": \"AS2 despliegue - encender VM\",
+  \"Description\": \"Consultar, encender y desasignar la VM de la plataforma AS2 desde GitHub Actions\",
+  \"Actions\": [\"Microsoft.Compute/virtualMachines/read\",
+              \"Microsoft.Compute/virtualMachines/instanceView/read\",
+              \"Microsoft.Compute/virtualMachines/start/action\",
+              \"Microsoft.Compute/virtualMachines/deallocate/action\"],
+  \"AssignableScopes\": [\"$grupo\"]}"
+az role assignment create --assignee <AZURE_CLIENT_ID> --role "AS2 despliegue - encender VM" \
+    --scope "$grupo/providers/Microsoft.Compute/virtualMachines/vm-as2"
+```
+
+Para el SSH temporal, el job usa la prioridad 130 para una regla `gh-deploy-…` que permite únicamente la
+IPv4 del runner. El paso final la quita incluso si falla el despliegue. Si GitHub interrumpe el runner y el paso final queda sin ejecutar, quite la regla del
 run desde Azure antes de reintentar.
 
 El servidor guarda los cuatro respaldos del despliegue en `backups/predeploy.*` antes de sustituir
 contenedores. Si Compose detecta un problema de salud, el script intenta levantar las imágenes anteriores
 y devuelve error al workflow. La reversión automática requiere migraciones compatibles con la versión
-anterior. Para una migración incompatible, planifique la ventana y la restauración de datos a partir del
+anterior. Si una versión trae una migración incompatible, no apruebe su despliegue automático: planifique la ventana y la restauración de datos a partir del
 respaldo previo, que puede descartar escrituras posteriores.

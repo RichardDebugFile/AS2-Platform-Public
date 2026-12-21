@@ -31,6 +31,10 @@ env_next=$(mktemp .env.next.XXXXXXXX)
 trap 'rm -f -- "$env_next"' EXIT
 sed "s/^AS2_VERSION=.*/AS2_VERSION=$version/" .env > "$env_next"
 
+# Tras encender la VM, la base puede estar arrancando todavía: se espera a que esté sana antes del respaldo.
+AS2_VERSION=$previous docker compose up -d --no-build --pull never --wait \
+    --wait-timeout "${DB_WAIT_SECONDS:-180}" db
+
 # Usa el respaldo existente con un destino propio para conservar el punto anterior al despliegue.
 backup_dir=$(mktemp -d "$PWD/backups/predeploy.XXXXXXXX")
 AS2_VERSION=$previous timeout 180 docker compose run --rm -T --no-deps \
