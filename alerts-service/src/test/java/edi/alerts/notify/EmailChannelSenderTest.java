@@ -76,7 +76,8 @@ class EmailChannelSenderTest extends AlertsIntegrationTest {
         assertThat(sent.getStatus()).isEqualTo(NotificationStatus.SENT);
         assertThat(sent.getSentAt()).isEqualTo(START);
         assertThat(smtp.received()).singleElement().satisfies(m -> {
-            assertThat(m.rcptTo()).containsExactlyInAnyOrder("ops@example.com", "guardia@example.com");
+            // RCPT TO llega con su forma SMTP: <correo>.
+            assertThat(m.rcptTo()).containsExactlyInAnyOrder("<ops@example.com>", "<guardia@example.com>");
             assertThat(m.data()).contains("Errores de documentos").contains("Estado HTTP: 503");
         });
         assertThat(attempts.findByNotificationIdOrderByAttemptedAtDesc(n.getId())).singleElement()

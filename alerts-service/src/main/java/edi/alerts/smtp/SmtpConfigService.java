@@ -139,8 +139,11 @@ public class SmtpConfigService {
      *
      * @throws SmtpNotConfiguredException si no hay servidor configurado
      * @throws SmtpSendException          si el servidor no acepta el envio, con la causa
+     *
+     * Los dos fallos no marcan para deshacer la transaccion de quien llama: el envio de avisos registra
+     * el intento fallido en esa misma transaccion.
      */
-    @Transactional(readOnly = true)
+    @Transactional(readOnly = true, noRollbackFor = {SmtpNotConfiguredException.class, SmtpSendException.class})
     public void send(List<String> to, String subject, String text) {
         SmtpConfig c = repo.findById(SmtpConfig.SINGLETON_ID).orElseThrow(SmtpNotConfiguredException::new);
         SmtpSettings s;
