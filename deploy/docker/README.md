@@ -207,6 +207,26 @@ El workflow `Docker` de GitHub Actions instala el stack completo con `./install.
 lo que incluye `smoke-test.sh`, y después corre las colecciones de Postman de todos los servicios con
 Newman, en cada cambio de `deploy/docker/`, de `install.sh` o de una colección.
 
+## Prueba AS2 de punta a punta sin socio real
+
+Se prueba contra OpenAS2, el socio de prueba del perfil `demo`, y no con una segunda instancia de la
+plataforma (`docker-compose.b.yml`):
+
+- OpenAS2 es un software AS2 independiente. Una segunda instancia comparte el mismo código: un error
+  de interpretación del estándar se repetiría en los dos extremos y la prueba pasaría igual. Los
+  problemas de interoperabilidad de los sprints 6 y 7 (el asunto y el identificador `aes256` que exige
+  OpenAS2, los bytes nulos del MDN y el MDN asíncrono) solo aparecieron contra OpenAS2.
+- Ya forma parte del stack: el perfil `demo` lo levanta con certificados de prueba y el pipeline lo
+  usa en cada cambio. Una segunda instancia duplicaría los seis servicios y la base, con el doble de
+  memoria, y exigiría su propio `.env`, certificados y acuerdo cruzado.
+- `deploy/interop` queda como el entorno aislado del spike AS2-94 para pruebas manuales con
+  `enviar.sh`; no usa la base ni los volúmenes de esta carpeta.
+
+Con `COMPOSE_PROFILES=demo`, la prueba de humo envía un 850 firmado y cifrado a OpenAS2 y exige que el
+MDN vuelva firmado, con disposición `processed` y el MIC coincidente; la colección Postman del
+`as2-adapter` repite el envío con más comprobaciones. La recepción desde OpenAS2, con su MDN y el 997
+de vuelta, se prueba como se describe en la sección de variables.
+
 ## Revisión del stack contenerizado (AS2-158)
 
 | Criterio | Estado |

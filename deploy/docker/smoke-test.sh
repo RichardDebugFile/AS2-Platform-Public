@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Verifica los criterios de aceptacion de HU-07 (y las carpetas de HU-09) sobre el entorno levantado
-# con docker compose, ademas del tablero de Inicio (HU-22).
+# con docker compose, ademas del tablero y, con el perfil demo, un envio AS2 con su MDN (HU-22).
 # Uso: ./smoke-test.sh   (desde deploy/docker, con el entorno arriba)
 # En un servidor con nombre publico y certificado de una CA: SMOKE_HOST=<nombre> ./smoke-test.sh
 # En GitHub Actions cada resultado queda ademas como anotacion del job.
@@ -94,6 +94,31 @@ code="$("${CURL[@]}" -b "$jar" -o /dev/null -w '%{http_code}' "$BASE/api/partner
 api -X DELETE -o /dev/null "$BASE/api/partners/$id"
 api -X DELETE -o /dev/null "$BASE/api/partners/$id/purge?confirm=$socio"
 docker compose exec -T partners-service rm -rf "/opt/as2_data/partners/$socio" "/mnt/erp/$compartida"
+# 5c. Envio AS2 de punta a punta (AS2-160): solo con el perfil demo, contra el socio de prueba OpenAS2.
+# Firma, cifra y envia un 850; el MDN debe volver firmado, con disposicion processed y el MIC coincidente.
+if [ -n "$(docker compose ps -q --status running openas2 2>/dev/null)" ]; then
+    envio="$(api -H 'Content-Type: application/edi-x12' --data-binary @- \
+        "$BASE/api/as2/test-send?fileName=smoke-850.edi" <<'EDI'
+ISA*00*          *00*          *12*ID-SOCIO       *08*ID-EMPRESA     *261101*0930*U*00401*000000123*0*T*>~
+GS*PO*ID-SOCIO*ID-EMPRESA*20261101*0930*456*X*004010~
+ST*850*0789~
+BEG*00*SA*OC-2026-001**20261101~
+PO1*1*120*EA*0.85**VP*ROSA-ROJA-60~
+CTT*1~
+SE*5*0789~
+GE*1*456~
+IEA*1*000000123~
+EDI
+)"
+    if grep -q '"delivered":true' <<< "$envio" && grep -Eqi '"disposition":"[^"]*processed"' <<< "$envio" \
+        && grep -q '"mdnSignatureValid":true' <<< "$envio" && grep -q '"micMatches":true' <<< "$envio"; then
+        ok "Envio AS2 a OpenAS2: MDN firmado, processed y con el MIC coincidente"
+    else
+        fail "Envio AS2 a OpenAS2: $(echo "$envio" | head -c 300)"
+    fi
+else
+    echo "--    Envio AS2 de punta a punta omitido: requiere el perfil demo (COMPOSE_PROFILES=demo)"
+fi
 rm -f "$jar"
 
 # 6. Reinicio automatico del gateway tras un fallo (el proceso termina)
