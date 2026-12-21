@@ -7,6 +7,15 @@ Qué cambia en cada versión y para qué sirve. Escrito para quien administra o 
 ## Sin publicar
 
 ### Novedades
+- Alertas y avisos por correo (HU-21). Tres tipos de regla: llamadas a la API que responden con ciertos
+  códigos o tardan más de lo indicado (el gateway informa cada llamada; las iguales en la misma hora se
+  agrupan), consultas SELECT de solo lectura sobre la base de documentos con su horario, y la vigilancia
+  diaria de certificados de los socios y del TLS propio con umbrales de días (30, 15 y 7 por defecto; el
+  último, urgente). Cada regla tiene destinatarios, severidad y estado activa, pausada o silenciada por
+  unas horas. Los avisos se envían por correo con el servidor configurado, registran cada intento, se
+  reintentan si fallan y, al reconocerlos con una nota, dejan de repetirse. Solo el administrador cambia
+  las reglas; todos los roles consultan y reconocen avisos. Variables nuevas `ALERTS_INGEST_TOKEN` y
+  `ALERTS_READER_DB_PASSWORD`, que `init-env.sh` añade a un `.env` existente.
 - Indicador de estado único en la consola (HU-25). Documentos, bitácora, socios, carpetas, certificados,
   usuarios y estado del sistema muestran el estado con una forma, un color y un texto; el código técnico
   aparece al pasar el cursor. Los documentos usan la misma clasificación que el tablero de Inicio.
