@@ -53,6 +53,12 @@ public class GatewaySecurityConfig {
     /** APIs de configuracion que solo usa una pantalla de administracion. */
     static final String[] ADMIN_PATHS = {"/api/smtp-config", "/api/smtp-config/**"};
 
+    /**
+     * Crear, cambiar, silenciar o borrar reglas de alerta y sus suscriptores, y probar consultas DATA:
+     * solo ADMIN (HU-21). Reconocer o reintentar un aviso lo puede hacer OPERATOR.
+     */
+    static final String[] ALERT_RULES = {"/api/alerts/rules", "/api/alerts/rules/**"};
+
     /** Borrado definitivo de un socio. */
     static final String PARTNER_PURGE = "/api/partners/*/purge";
 
@@ -138,6 +144,13 @@ public class GatewaySecurityConfig {
                 .securityContextRepository(NoOpServerSecurityContextRepository.getInstance())
                 // Modificar algo en /api/** exige ADMIN u OPERATOR; AUDITOR solo consulta.
                 .authorizeExchange(ex -> ex.pathMatchers(ADMIN_PATHS)
+                        .hasRole(ADMIN)
+                        // Reglas de alerta: consultar cualquiera con sesion; modificarlas solo ADMIN (HU-21).
+                        .pathMatchers(HttpMethod.POST, ALERT_RULES)
+                        .hasRole(ADMIN)
+                        .pathMatchers(HttpMethod.PUT, ALERT_RULES)
+                        .hasRole(ADMIN)
+                        .pathMatchers(HttpMethod.DELETE, ALERT_RULES)
                         .hasRole(ADMIN)
                         // Borrado definitivo de un socio (y sus configuraciones): solo ADMIN.
                         .pathMatchers(HttpMethod.DELETE, PARTNER_PURGE)
