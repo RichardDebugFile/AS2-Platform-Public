@@ -106,6 +106,23 @@ describe("barra lateral y menu", () => {
         expect(await screen.findByRole("heading", { level: 1, name: "Socios comerciales" })).toBeInTheDocument();
         await waitFor(() => expect(open).toHaveAttribute("aria-expanded", "false"));
     });
+
+    it("en una pantalla mediana la barra queda plegada a iconos", async () => {
+        stubMatchMedia(900);
+        signIn(ADMIN);
+        renderAt("/audit");
+        const nav = await screen.findByRole("navigation", { name: "Menú principal" });
+        expect(within(nav).queryByText("Operación")).not.toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: /Plegar el menú|Desplegar el menú/ })).not.toBeInTheDocument();
+    });
+
+    it("el idioma se cambia con el mismo control compacto que en el inicio de sesion", async () => {
+        signIn(ADMIN);
+        renderAt("/audit");
+        await screen.findByRole("heading", { level: 1, name: "Bitácora de auditoría" });
+        fireEvent.click(screen.getByText("EN"));
+        expect(await screen.findByRole("heading", { level: 1, name: "Audit log" })).toBeInTheDocument();
+    });
 });
 
 describe("movimiento", () => {

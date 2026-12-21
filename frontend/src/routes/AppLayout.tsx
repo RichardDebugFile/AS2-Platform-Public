@@ -61,6 +61,8 @@ export default function AppLayout() {
     const location = useLocation();
     const screens = Grid.useBreakpoint();
     const narrow = screens.md === false;
+    // Entre md y lg la barra queda plegada a iconos para dejar sitio al contenido (AS2-145, H16).
+    const medium = !narrow && screens.lg === false;
     const [collapsed, setCollapsed] = useState(initialCollapsed);
     const [drawerOpen, setDrawerOpen] = useState(false);
     const user = useAuthStore((s) => s.user);
@@ -110,15 +112,16 @@ export default function AppLayout() {
         </div>
     );
 
-    const menuButtonLabel = collapsed ? t("nav.expand") : t("nav.collapse");
+    const folded = collapsed || medium;
+    const menuButtonLabel = folded ? t("nav.expand") : t("nav.collapse");
 
     return (
         <Layout className="app-shell">
             <SessionGuard />
             {!narrow && (
-                <Sider collapsed={collapsed} trigger={null} width={256} collapsedWidth={72} className="app-sider">
-                    {brand(collapsed)}
-                    <nav aria-label={t("nav.main")}>{menu(collapsed)}</nav>
+                <Sider collapsed={folded} trigger={null} width={256} collapsedWidth={72} className="app-sider">
+                    {brand(folded)}
+                    <nav aria-label={t("nav.main")}>{menu(folded)}</nav>
                 </Sider>
             )}
             {narrow && (
@@ -145,13 +148,13 @@ export default function AppLayout() {
                             aria-expanded={drawerOpen}
                             onClick={() => setDrawerOpen(true)}
                         />
-                    ) : (
+                    ) : medium ? null : (
                         <Tooltip title={menuButtonLabel}>
                             <Button
                                 type="text"
-                                icon={collapsed ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />}
+                                icon={folded ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />}
                                 aria-label={menuButtonLabel}
-                                aria-expanded={!collapsed}
+                                aria-expanded={!folded}
                                 onClick={toggleCollapsed}
                             />
                         </Tooltip>
