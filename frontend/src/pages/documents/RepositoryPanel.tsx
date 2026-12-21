@@ -4,6 +4,7 @@ import type { ColumnsType } from "antd/es/table";
 import type { Dayjs } from "dayjs";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useSearchParams } from "react-router-dom";
 import {
     DIRECTIONS,
     DOCUMENT_STATUSES,
@@ -113,6 +114,16 @@ export default function RepositoryPanel({ canEdit, canDelete, onOpenInViewer, pe
     useEffect(() => {
         void fetchPage({}, 1, 20).then(apply);
     }, [apply]);
+
+    // ?doc= abre el detalle de un documento, p. ej. desde "Requiere atención" en Inicio (AS2-149, H08).
+    const [params] = useSearchParams();
+    const linked = params.get("doc");
+    useEffect(() => {
+        if (!linked) return;
+        void documentsApi.get(linked).then((res) => {
+            if (res.ok) setSelected(res.data);
+        });
+    }, [linked]);
 
     const reload = () => load(filter, page.current, page.pageSize);
 

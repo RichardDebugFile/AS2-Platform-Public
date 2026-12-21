@@ -141,9 +141,10 @@ describe("repositorio de documentos", () => {
         renderAs(AUDITOR);
         fireEvent.click(await screen.findByText("SOCIO-A"));
         const drawer = await screen.findByRole("dialog");
-        const open = within(drawer).getByRole("button", { name: "Abrir en el visor" });
-        await waitFor(() => expect(open).toBeEnabled());
-
+        // Descargar y abrir en el visor están en "Más acciones" (AS2-149, H18).
+        fireEvent.click(within(drawer).getByRole("button", { name: /Más acciones/ }));
+        const open = await screen.findByRole("menuitem", { name: "Abrir en el visor" });
+        await waitFor(() => expect(open).not.toHaveAttribute("aria-disabled", "true"));
         fireEvent.click(open);
 
         await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
@@ -157,7 +158,9 @@ describe("repositorio de documentos", () => {
         const drawer = await screen.findByRole("dialog");
         expect(within(drawer).getByText("Documento 850 · SOCIO-A")).toBeInTheDocument();
         expect(within(drawer).getByText("<m1@example.com>")).toBeInTheDocument();
-        expect(within(drawer).queryByRole("button", { name: "Eliminar" })).not.toBeInTheDocument();
+        fireEvent.click(within(drawer).getByRole("button", { name: /Más acciones/ }));
+        expect(await screen.findByRole("menuitem", { name: "Descargar" })).toBeInTheDocument();
+        expect(screen.queryByRole("menuitem", { name: "Eliminar" })).not.toBeInTheDocument();
         // La lista y el detalle muestran la fecha con el mismo formato, con el mes en letras.
         const fecha = formatDateTime(doc.createdAt, i18n.language);
         expect(fecha).toMatch(/nov/);
@@ -177,12 +180,41 @@ describe("repositorio de documentos", () => {
         renderAs(ADMIN);
         fireEvent.click(await screen.findByText("SOCIO-A"));
         const drawer = await screen.findByRole("dialog");
-        fireEvent.click(within(drawer).getByRole("button", { name: "Eliminar" }));
-        fireEvent.click(await screen.findByRole("button", { name: /OK|Aceptar/ }));
+        fireEvent.click(within(drawer).getByRole("button", { name: /Más acciones/ }));
+        fireEvent.click(await screen.findByRole("menuitem", { name: "Eliminar" }));
+        const confirm = (await screen.findByText(/¿Eliminar el documento/)).closest(".ant-modal") as HTMLElement;
+        fireEvent.click(within(confirm).getByRole("button", { name: "Eliminar" }));
 
         await waitFor(() =>
             expect(calls().some((c) => c.url === `/documents/${doc.id}` && c.method === "DELETE")).toBe(true),
         );
+    });
+
+    it("descarga desde Más acciones y cancelar el borrado no borra", async () => {
+        const original = { create: URL.createObjectURL, revoke: URL.revokeObjectURL };
+        const createObjectURL = vi.fn(() => "blob:documento");
+        URL.createObjectURL = createObjectURL;
+        URL.revokeObjectURL = vi.fn();
+        const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+        renderAs(ADMIN);
+        fireEvent.click(await screen.findByText("SOCIO-A"));
+        const drawer = await screen.findByRole("dialog");
+        fireEvent.click(within(drawer).getByRole("button", { name: /Más acciones/ }));
+        const item = await screen.findByRole("menuitem", { name: "Descargar" });
+        await waitFor(() => expect(item).not.toHaveAttribute("aria-disabled", "true"));
+        fireEvent.click(item);
+        expect(createObjectURL).toHaveBeenCalled();
+        expect(click).toHaveBeenCalled();
+
+        fireEvent.click(within(drawer).getByRole("button", { name: /Más acciones/ }));
+        fireEvent.click(await screen.findByRole("menuitem", { name: "Eliminar" }));
+        const confirm = (await screen.findByText(/¿Eliminar el documento/)).closest(".ant-modal") as HTMLElement;
+        fireEvent.click(within(confirm).getByRole("button", { name: "Cancelar" }));
+        await waitFor(() => expect(screen.queryByText(/¿Eliminar el documento/)).not.toBeVisible());
+        expect(calls().some((c) => c.method === "DELETE")).toBe(false);
+        click.mockRestore();
+        URL.createObjectURL = original.create;
+        URL.revokeObjectURL = original.revoke;
     });
 
     it("un operador guarda en el repositorio el documento que genero, como saliente", async () => {

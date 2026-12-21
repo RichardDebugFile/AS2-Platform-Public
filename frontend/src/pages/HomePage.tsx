@@ -10,9 +10,9 @@ import { dashboardApi, type DashboardFilter, type DashboardOverview, type Partne
 import { DIRECTIONS, type Direction } from "../service/documentsApi";
 import { useAuthStore } from "../store/authStore";
 import UnavailableState from "../components/UnavailableState";
-import { kpiValue, sourcesUnavailable, x12TypeLabel } from "./home/homeView";
+import { kpiValue, previousPeriod, sourcesUnavailable, variation, x12TypeLabel } from "./home/homeView";
+import AttentionStrip from "./home/AttentionStrip";
 import { useColors } from "../hooks/useColors";
-import { formatDateTime } from "../utils/dateTime";
 import OutcomeBar from "./home/OutcomeBar";
 import SystemStatusCard from "./home/SystemStatusCard";
 
@@ -51,6 +51,7 @@ export default function HomePage() {
     const denied = (useLocation().state as DeniedState | null)?.denied;
     const [filters, setFilters] = useState<Filters>(() => ({ range: defaultRange() }));
     const [overview, setOverview] = useState<DashboardOverview | null>(null);
+    const [previous, setPrevious] = useState<DashboardOverview["documents"]>(null);
     const [error, setError] = useState<string | null>(null);
     const [loading, setLoading] = useState(true);
     const [revision, setRevision] = useState(0);
@@ -64,10 +65,14 @@ export default function HomePage() {
 
     useEffect(() => {
         let active = true;
-        void dashboardApi.overview(toApi(filters)).then(result => {
+        const current = toApi(filters);
+        // Mismo filtro en el periodo anterior de igual duración: referencia para cada cifra (H19).
+        const before = { ...current, ...previousPeriod(current.from!, current.to!) };
+        void Promise.all([dashboardApi.overview(current), dashboardApi.overview(before)]).then(([result, prev]) => {
             if (!active) return;
             setLoading(false);
             setOverview(result.ok ? result.data : null);
+            setPrevious(prev.ok ? prev.data.documents : null);
             setError(result.ok ? null : result.error.message);
         });
         return () => { active = false; };
@@ -90,6 +95,18 @@ export default function HomePage() {
     const retry = () => load(filters);
     const kpi = (value: number | undefined) => kpiValue(docsUnavailable, value);
     const empty = !loading && !docsUnavailable && !data?.total;
+    /** "+3 frente al periodo anterior"; en la tasa, en puntos. Sin dato anterior no se muestra. */
+    const change = (current: number | null | undefined, before: number | null | undefined, points = false) => {
+        const d = docsUnavailable ? null : variation(current, before);
+        if (d === null) return null;
+        const sign = d > 0 ? "+" : "";
+        const key = d === 0 ? "home.kpi.same" : points ? "home.kpi.changePoints" : "home.kpi.change";
+        return (
+            <Typography.Text type="secondary" style={{ fontSize: 12, display: "block" }} data-testid="kpi-change">
+                {t(key, { value: `${sign}${nf.format(d)}` })}
+            </Typography.Text>
+        );
+    };
     const typeName = (code: string) => x12TypeLabel(code, t(`x12Types.${code}`, { defaultValue: "" }));
 
     return (
@@ -103,6 +120,13 @@ export default function HomePage() {
                     {t("home.intro")} {t("home.role", { roles })}
                 </Typography.Text>
             </div>
+
+            <AttentionStrip
+                overview={overview}
+                loading={loading}
+                docsUnavailable={docsUnavailable}
+                partnersUnavailable={partnersUnavailable}
+            />
 
             <Card size="small">
                 <Space wrap size="middle" align="end">
@@ -176,6 +200,7 @@ export default function HomePage() {
                         <Typography.Text type="secondary" style={{ fontSize: 12 }}>
                             {docsUnavailable ? "" : t("home.kpi.detail", { inProgress: data?.inProgress ?? 0, duplicates: data?.duplicates ?? 0 })}
                         </Typography.Text>
+                        {change(data?.total, previous?.total)}
                     </Card>
                 </Col>
                 <Col xs={12} lg={6}>
@@ -187,6 +212,7 @@ export default function HomePage() {
                             formatter={(v) => typeof v === "number" ? nf.format(v) : v}
                             prefix={<CheckCircleOutlined style={{ color: color.success }} />}
                         />
+                        {change(data?.ok, previous?.ok)}
                     </Card>
                 </Col>
                 <Col xs={12} lg={6}>
@@ -198,6 +224,7 @@ export default function HomePage() {
                             formatter={(v) => typeof v === "number" ? nf.format(v) : v}
                             prefix={<CloseCircleOutlined style={{ color: color.error }} />}
                         />
+                        {change(data?.failed, previous?.failed)}
                     </Card>
                 </Col>
                 <Col xs={12} lg={6}>
@@ -213,6 +240,7 @@ export default function HomePage() {
                         <Typography.Text type="secondary" style={{ fontSize: 12 }}>
                             {data?.successRate == null ? t("home.kpi.noRate") : t("home.kpi.rateHint")}
                         </Typography.Text>
+                        {change(data?.successRate, previous?.successRate, true)}
                     </Card>
                 </Col>
             </Row>
@@ -238,7 +266,7 @@ export default function HomePage() {
             </Row>
 
             <Row gutter={[12, 12]}>
-                <Col xs={24} xl={12}>
+                <Col xs={24}>
                     <Card size="small" title={t("home.report.title")}>
                         {!docsUnavailable && (
                             <Typography.Text>{t("home.report.results", {
@@ -250,23 +278,6 @@ export default function HomePage() {
                         <List size="small" dataSource={Object.entries(data?.byType ?? {})}
                             locale={{ emptyText: docsUnavailable ? <UnavailableState /> : t("home.empty") }}
                             renderItem={([type, count]) => <List.Item>{typeName(type)} · {nf.format(count)}</List.Item>} />
-                    </Card>
-                </Col>
-                <Col xs={24} xl={12}>
-                    <Card size="small" title={t("home.expiring.title")}>
-                        <List size="small" dataSource={overview?.directory?.expiring ?? []}
-                            locale={{ emptyText: partnersUnavailable ? <UnavailableState detail={t("home.expiring.unavailable")} /> : t("home.expiring.empty") }}
-                            renderItem={certificate => <List.Item>{t("home.expiring.item", {
-                                ...certificate,
-                                usage: t(`certificates.usages.${certificate.usage}`, { ns: "partners", defaultValue: certificate.usage }),
-                            })}</List.Item>} />
-                    </Card>
-                </Col>
-                <Col xs={24}>
-                    <Card size="small" title={t("home.report.errors")}>
-                        <List size="small" rowKey="id" dataSource={data?.recentErrors ?? []}
-                            locale={{ emptyText: docsUnavailable ? <UnavailableState /> : t("unavailable.errors") }}
-                            renderItem={item => <List.Item>{item.partner} · {item.type} · {td(`repository.status.${item.status}`)} · {formatDateTime(item.createdAt, i18n.language)}</List.Item>} />
                     </Card>
                 </Col>
             </Row>

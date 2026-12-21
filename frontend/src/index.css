@@ -533,3 +533,37 @@ body {
         scroll-behavior: auto !important;
     }
 }
+
+/* Inicio: franja "Requiere atención" (HU-25, AS2-149, H08). */
+.attention-strip-active.ant-card {
+    border-left: 4px solid var(--as2-status-error-text);
+}
+.attention-link {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--as2-spacing-md);
+}
+
+/* Ficha del socio: punto de "cambios sin guardar" en la pestaña (AS2-149, H02). */
+.tab-dirty {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    margin-left: 6px;
+    border-radius: 50%;
+    background: var(--as2-status-warning-text);
+    vertical-align: middle;
+}
+
+/* Ficha del socio, pestaña Prueba: pasos numerados (AS2-149, H13). */
+.test-steps {
+    display: flex;
+    flex-direction: column;
+    gap: var(--as2-spacing-md);
+    margin: 0;
+    padding-left: var(--as2-spacing-xl);
+}
+.test-steps li > .ant-btn {
+    margin-right: var(--as2-spacing-md);
+}

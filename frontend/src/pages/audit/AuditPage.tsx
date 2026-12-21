@@ -3,6 +3,7 @@ import { App, Button, DatePicker, Descriptions, Form, Input, Select, Space, Tabl
 import type { ColumnsType } from "antd/es/table";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
+import { useSearchParams } from "react-router-dom";
 import { useAuditStore, type AuditEvent } from "../../store/auditStore";
 import { formatDateTime } from "../../utils/dateTime";
 import { useSearchAsYouType } from "../../hooks/useSearchAsYouType";
@@ -38,10 +39,15 @@ export default function AuditPage() {
     const [form] = Form.useForm<FilterForm>();
     const searchAsYouType = useSearchAsYouType(form);
 
+    // ?messageId= llega desde el detalle de un documento con error (AS2-149, H09).
+    const [params] = useSearchParams();
+    const initialMessageId = params.get("messageId") ?? undefined;
+
     useEffect(() => {
-        void fetchEvents({}, 0, 20);
+        if (initialMessageId) form.setFieldsValue({ messageId: initialMessageId });
+        void fetchEvents(initialMessageId ? { messageId: initialMessageId } : {}, 0, 20);
         void fetchEventTypes();
-    }, [fetchEvents, fetchEventTypes]);
+    }, [fetchEvents, fetchEventTypes, form, initialMessageId]);
 
     const clearFilters = () => {
         searchAsYouType.cancel();

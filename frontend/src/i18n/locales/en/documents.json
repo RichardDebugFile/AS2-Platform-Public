@@ -180,6 +180,21 @@
       "PROCESSING_FAILED": "Processing error",
       "DUPLICATE": "Duplicate"
     },
+    "exception": {
+      "cause": "Cause:",
+      "next": "What to do:",
+      "loading": "checking the audit log…",
+      "noCause": "the audit log has no detail.",
+      "audit": "See its events in the audit log",
+      "actions": {
+        "SEND_FAILED": "Check the connection with the partner in Partners → Test and send it again with \"Send to a partner\".",
+        "MDN_FAILED": "Review the receipt's cause with the partner and the signing and encryption certificates in its profile; then send it again.",
+        "VALIDATION_FAILED": "Open it in the viewer, fix the reported segment and register it again.",
+        "DELIVERY_FAILED": "Check the partner folder in Partners → Folders; the copy is retried when the folder is available again.",
+        "PROCESSING_FAILED": "Check the system status and register it again; if it repeats, check the audit log.",
+        "default": "Check the audit log for the full sequence."
+      }
+    },
     "statusHint": {
       "CREATED": "Stored in the repository, not sent yet.",
       "RECEIVED": "Received from the partner and stored in the repository.",
@@ -213,6 +228,8 @@
     "empty": "No documents for these filters",
     "emptyNone": "There are no documents in the repository yet.",
     "detail": {
+      "more": "More actions",
+      "cancel": "Cancel",
       "title": "Document {{type}} · {{partner}}",
       "summary": "Summary",
       "content": "Content",
@@ -252,7 +269,7 @@
     "confirm": "Send document"
   },
   "as2Test": {
-    "send": "Send via AS2 (test)",
+    "send": "Send to the test partner",
     "title": "AS2 test send",
     "help": "The document is sent to the test partner signed (SHA-256), encrypted (AES-256) and with a signed MDN receipt. It is not stored in the repository.",
     "delivered": "Delivered: the partner confirmed receipt with a valid MDN.",

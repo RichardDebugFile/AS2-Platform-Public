@@ -1,6 +1,7 @@
 {
   "title": "Socios comerciales",
   "list": {
+    "more": "Más acciones de {{name}}",
     "search": "Buscar por identificador o nombre",
     "new": "Nuevo socio",
     "active": "Activos",
@@ -40,6 +41,9 @@
     "INTERNAL": "Interno"
   },
   "drawer": {
+    "pending": "Cambios sin guardar",
+    "willSave": "Se guardarán: {{tabs}}",
+    "noChanges": "Sin cambios por guardar",
     "newTitle": "Nuevo socio",
     "editTitle": "Socio {{name}}",
     "viewTitle": "Socio {{name}} (solo lectura)",
@@ -64,6 +68,8 @@
     }
   },
   "form": {
+    "mdnElsewhere": "Entrega del MDN: {{mode}}. Se configura en la pestaña MDN.",
+    "mdnGoTo": "Ir a MDN",
     "required": "Campo obligatorio",
     "invalidEmail": "Correo no válido",
     "as2Name": "Identificador AS2",
@@ -117,8 +123,7 @@
     "parserProfile": "Perfil de lectura",
     "receiptType": "Tipo de acuse",
     "deliveryMode": "Entrega",
-    "asyncMdnUrl": "URL para MDN asíncrono (https)",
-    "saveSection": "Guardar esta pestaña"
+    "asyncMdnUrl": "URL para MDN asíncrono (https)"
   },
   "options": {
     "SYNC": "Síncrono",

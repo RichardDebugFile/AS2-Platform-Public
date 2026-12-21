@@ -1,5 +1,6 @@
-import { PlusOutlined } from "@ant-design/icons";
-import { App, Button, Input, Modal, Segmented, Space, Table, Tag, Typography } from "antd";
+import { EllipsisOutlined, PlusOutlined } from "@ant-design/icons";
+import type { MenuProps } from "antd";
+import { App, Button, Dropdown, Input, Modal, Segmented, Space, Table, Tag, Typography } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -106,37 +107,44 @@ export default function PartnersPage() {
         {
             title: t("list.columns.actions"),
             key: "actions",
-            render: (_: unknown, p: Partner) => (
-                <Space wrap>
-                    {p.active && (
-                        <Button size="small" onClick={() => setDrawer({ partner: p })}>
-                            {canEdit ? t("list.edit") : t("list.view")}
-                        </Button>
-                    )}
-                    {canEdit && p.active && (
-                        <Button size="small" danger onClick={() => deactivate(p)}>
-                            {t("list.deactivate")}
-                        </Button>
-                    )}
-                    {canEdit && !p.active && (
-                        <Button size="small" onClick={() => void reactivate(p)}>
-                            {t("list.activate")}
-                        </Button>
-                    )}
-                    {isAdmin && !p.active && (
-                        <Button
-                            size="small"
-                            danger
-                            onClick={() => {
-                                setConfirmText("");
-                                setPurging(p);
-                            }}
-                        >
-                            {t("list.purge")}
-                        </Button>
-                    )}
-                </Space>
-            ),
+            // Las acciones destructivas van en "Más acciones", lejos de las frecuentes (AS2-149, H12).
+            render: (_: unknown, p: Partner) => {
+                const more: MenuProps["items"] = [
+                    ...(canEdit && p.active ? [{ key: "deactivate", danger: true, label: t("list.deactivate") }] : []),
+                    ...(isAdmin && !p.active ? [{ key: "purge", danger: true, label: t("list.purge") }] : []),
+                ];
+                const onMore: MenuProps["onClick"] = ({ key }) => {
+                    if (key === "deactivate") deactivate(p);
+                    if (key === "purge") {
+                        setConfirmText("");
+                        setPurging(p);
+                    }
+                };
+                return (
+                    <Space wrap>
+                        {p.active && (
+                            <Button size="small" onClick={() => setDrawer({ partner: p })}>
+                                {canEdit ? t("list.edit") : t("list.view")}
+                            </Button>
+                        )}
+                        {canEdit && !p.active && (
+                            <Button size="small" onClick={() => void reactivate(p)}>
+                                {t("list.activate")}
+                            </Button>
+                        )}
+                        {more.length > 0 && (
+                            <Dropdown menu={{ items: more, onClick: onMore }} trigger={["click"]}>
+                                <Button
+                                    size="small"
+                                    type="text"
+                                    icon={<EllipsisOutlined />}
+                                    aria-label={t("list.more", { name: p.as2Name })}
+                                />
+                            </Dropdown>
+                        )}
+                    </Space>
+                );
+            },
         },
     ];
 

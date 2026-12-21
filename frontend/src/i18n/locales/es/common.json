@@ -1,5 +1,7 @@
 {
   "diagnostics": {
+    "stepsIntro": "Compruebe al socio en este orden; cada paso descarta una causa distinta.",
+    "steps": {"ping": "Comprueba que la dirección AS2 del socio responde desde la plataforma.", "inspect": "Muestra el certificado TLS que presenta su servidor, para cargarlo como SSL si no lo emite una CA conocida.", "testSend": "Envía un 997 firmado y cifrado y espera su MDN: confirma certificados, algoritmos y acuse de punta a punta."},
     "tab": "Prueba",
     "profile": "Perfil del servidor",
     "ping": "Probar conexión",
@@ -96,6 +98,15 @@
       "refresh": "Actualizar",
       "clear": "Restablecer"
     },
+    "attention": {
+      "title": "Requiere atención ({{count}})",
+      "titleNone": "Requiere atención",
+      "none": "Nada requiere atención en el rango elegido.",
+      "docsUnavailable": "No se pudieron consultar los documentos con error.",
+      "moreErrors_one": "Ver el documento con error en Documentos",
+      "moreErrors_other": "Ver los {{count}} documentos con error en Documentos",
+      "expiringLabel": "Por caducar"
+    },
     "kpi": {
       "total": "Documentos",
       "detail": "En curso: {{inProgress}} · Repetidos: {{duplicates}}",
@@ -103,7 +114,10 @@
       "failed": "Con error",
       "successRate": "Tasa de éxito",
       "rateHint": "Sobre los documentos finalizados",
-      "noRate": "Ningún documento con resultado final"
+      "noRate": "Ningún documento con resultado final",
+      "change": "{{value}} frente al periodo anterior",
+      "changePoints": "{{value}} puntos frente al periodo anterior",
+      "same": "Igual que en el periodo anterior"
     },
     "byDay": {
       "title": "Tráfico por día",
