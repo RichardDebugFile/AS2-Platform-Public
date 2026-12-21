@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "alerts-service",
-    "description": "Configuración del servidor de correo y correo de prueba (AS2-106, adelanto de HU-21), por el gateway. Contra el stack Docker: host = https://localhost (con --insecure en Newman por el certificado local) y adminPassword = ADMIN_PASSWORD de deploy/docker/.env, sin escribirla en la colección. Se ejecuta completa y en orden. Necesita el perfil demo (Mailpit): smtpHost = mailpit y mailpitUrl = http://localhost:8025, donde se comprueba que el correo llegó. OJO: deja guardada la configuración de Mailpit; si tenía otra, vuelva a escribirla en Alertas → Configuración de correo.",
+    "description": "Configuración del servidor de correo, correo de prueba (AS2-106) y reglas de alerta con sus avisos (HU-21), por el gateway. Contra el stack Docker: host = https://localhost (con --insecure en Newman por el certificado local) y adminPassword = ADMIN_PASSWORD de deploy/docker/.env, sin escribirla en la colección. Se ejecuta completa y en orden. Necesita el perfil demo (Mailpit): smtpHost = mailpit y mailpitUrl = http://localhost:8025, donde se comprueba que el correo llegó. OJO: deja guardada la configuración de Mailpit; si tenía otra, vuelva a escribirla en Alertas → Configuración de correo.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
@@ -593,6 +593,880 @@
           ]
         }
       ]
+    },
+    {
+      "name": "Reglas y avisos (HU-21)",
+      "description": "Regla de datos con su destinatario, aviso enviado a Mailpit, reconocimiento y silencio; regla de API alimentada por el gateway; vigilancia de certificados. Va después de Limpieza, con la configuración de Mailpit guardada. Elimina las reglas que crea.",
+      "item": [
+        {
+          "name": "Consulta que modifica datos (400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{host}}/api/alerts/rules/data",
+              "host": [
+                "{{host}}"
+              ],
+              "path": [
+                "api",
+                "alerts",
+                "rules",
+                "data"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman peligrosa\",\n  \"severity\": \"LOW\",\n  \"data\": {\n    \"sql\": \"delete from document\",\n    \"cron\": \"*/5 * * * *\"\n  }\n}"
+            },
+            "description": "La consulta de una regla de datos se valida antes de guardarla: solo SELECT de lectura."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+                  "pm.test('solo SELECT', () => pm.expect(pm.response.text()).to.include('Solo se permiten consultas SELECT'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Probar la consulta",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{host}}/api/alerts/rules/data/preview",
+              "host": [
+                "{{host}}"
+              ],
+              "path": [
+                "api",
+                "alerts",
+                "rules",
+                "data",
+                "preview"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sql\": \"select 'postman' as caso\",\n  \"maxRows\": 5\n}"
+            },
+            "description": "Ejecuta la consulta con el usuario de solo lectura alerts_reader sobre la base de documentos."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code >= 400) console.log(pm.response.text());",
+                  "const r = pm.response.json();",
+                  "pm.test('devuelve la fila con sus columnas', () => {",
+                  "  pm.expect(r.columns).to.eql(['caso']);",
+                  "  pm.expect(r.rows[0].caso).to.eql('postman');",
+                  "  pm.expect(r.truncated).to.be.false;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Crear la regla de datos",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{host}}/api/alerts/rules/data",
+              "host": [
+                "{{host}}"
+              ],
+              "path": [
+                "api",
+                "alerts",
+                "rules",
+                "data"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman datos {{runId}}\",\n  \"severity\": \"HIGH\",\n  \"data\": {\n    \"sql\": \"select 'postman' as caso\",\n    \"cron\": \"0 3 * * *\",\n    \"maxRows\": 10,\n    \"cooldownMinutes\": 60\n  }\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('runId', String(Date.now()));",
+                  "pm.collectionVariables.set('alertRecipient', 'alertas-' + Date.now() + '@example.com');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "if (pm.response.code >= 400) console.log(pm.response.text());",
+                  "const r = pm.response.json();",
+                  "pm.collectionVariables.set('dataRuleId', r.id);",
+                  "pm.test('activa y sin destinatarios', () => {",
+                  "  pm.expect(r.kind).to.eql('DATA');",
+                  "  pm.expect(r.state).to.eql('ACTIVE');",
+                  "  pm.expect(r.subscribers).to.eql(0);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Agregar el destinatario",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{host}}/api/alerts/rules/{{dataRuleId}}/subscriptions",
+              "host": [
+                "{{host}}"
+              ],
+              "path": [
+                "api",
+                "alerts",
+                "rules",
+                "{{dataRuleId}}",
+                "subscriptions"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{alertRecipient}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "if (pm.response.code >= 400) console.log(pm.response.text());",
+                  "pm.test('guarda el correo', () => pm.expect(pm.response.json().email).to.eql(pm.collectionVariables.get('alertRecipient')));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Destinatario repetido (400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{host}}/api/alerts/rules/{{dataRuleId}}/subscriptions",
+              "host": [
+                "{{host}}"
+              ],
+              "path": [
+                "api",
+                "alerts",
+                "rules",
+                "{{dataRuleId}}",
+                "subscriptions"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{alertRecipient}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Ejecutar la regla ahora",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{host}}/api/alerts/rules/{{dataRuleId}}/run-now",
+              "host": [
+                "{{host}}"
+              ],
+              "path": [
+                "api",
+                "alerts",
+                "rules",
+                "{{dataRuleId}}",
+                "run-now"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code >= 400) console.log(pm.response.text());",
+                  "const r = pm.response.json();",
+                  "pm.test('una fila y un aviso', () => {",
+                  "  pm.expect(r.count).to.eql(1);",
+                  "  pm.expect(r.notified).to.be.true;",
+                  "  pm.expect(r.error).to.be.null;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "El aviso se envió por correo",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{host}}/api/alerts/notifications?size=50",
+              "host": [
+                "{{host}}"
+              ],
+              "path": [
+                "api",
+                "alerts",
+                "notifications"
+              ],
+              "query": [
+                {
+                  "key": "size",
+                  "value": "50"
+                }
+              ]
+            },
+            "description": "El envío corre cada 5 s en segundo plano con la configuración de correo guardada."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Espera a que el proceso en segundo plano termine (8 s).",
+                  "setTimeout(() => {}, 8000);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const n = (pm.response.json().items || []).find(i => i.ruleId === pm.collectionVariables.get('dataRuleId'));",
+                  "pm.test('aviso de la regla enviado', () => {",
+                  "  pm.expect(n, 'aviso de la regla').to.exist;",
+                  "  pm.expect(n.status).to.eql('SENT');",
+                  "  pm.expect(n.severity).to.eql('HIGH');",
+                  "});",
+                  "if (n) pm.collectionVariables.set('notificationId', n.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "El correo del aviso llegó a Mailpit",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{mailpitUrl}}/api/v1/search?query=to:{{alertRecipient}}",
+              "host": [
+                "{{mailpitUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "search"
+              ],
+              "query": [
+                {
+                  "key": "query",
+                  "value": "to:{{alertRecipient}}"
+                }
+              ]
+            },
+            "description": "API de Mailpit (no pasa por el gateway)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const subjects = (pm.response.json().messages || []).map(m => m.Subject);",
+                  "pm.test('asunto con severidad y regla', () => {",
+                  "  pm.expect(subjects).to.have.lengthOf(1);",
+                  "  pm.expect(subjects[0]).to.match(/^\\[Alta\\] Postman datos /);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Intentos de envío",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{host}}/api/alerts/notifications/{{notificationId}}/attempts",
+              "host": [
+                "{{host}}"
+              ],
+              "path": [
+                "api",
+                "alerts",
+                "notifications",
+                "{{notificationId}}",
+                "attempts"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const a = pm.response.json();",
+                  "pm.test('un envío correcto a un destinatario', () => {",
+                  "  pm.expect(a).to.have.lengthOf(1);",
+                  "  pm.expect(a[0].success).to.be.true;",
+                  "  pm.expect(a[0].recipients).to.eql(1);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reconocer el aviso",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{host}}/api/alerts/notifications/{{notificationId}}/acknowledge",
+              "host": [
+                "{{host}}"
+              ],
+              "path": [
+                "api",
+                "alerts",
+                "notifications",
+                "{{notificationId}}",
+                "acknowledge"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"note\": \"Revisado desde Postman\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code >= 400) console.log(pm.response.text());",
+                  "const n = pm.response.json();",
+                  "pm.test('reconocido por el usuario con su nota', () => {",
+                  "  pm.expect(n.status).to.eql('ACKNOWLEDGED');",
+                  "  pm.expect(n.acknowledgedBy).to.eql(pm.variables.get('adminUser'));",
+                  "  pm.expect(n.ackNote).to.eql('Revisado desde Postman');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reconocer dos veces (409)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{host}}/api/alerts/notifications/{{notificationId}}/acknowledge",
+              "host": [
+                "{{host}}"
+              ],
+              "path": [
+                "api",
+                "alerts",
+                "notifications",
+                "{{notificationId}}",
+                "acknowledge"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"note\": \"\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 409', () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reconocido: no se repite",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{host}}/api/alerts/rules/{{dataRuleId}}/run-now",
+              "host": [
+                "{{host}}"
+              ],
+              "path": [
+                "api",
+                "alerts",
+                "rules",
+                "{{dataRuleId}}",
+                "run-now"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('sin aviso nuevo', () => pm.expect(pm.response.json().notified).to.be.false);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Silenciar la regla una hora",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{host}}/api/alerts/rules/{{dataRuleId}}/snooze",
+              "host": [
+                "{{host}}"
+              ],
+              "path": [
+                "api",
+                "alerts",
+                "rules",
+                "{{dataRuleId}}",
+                "snooze"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"minutes\": 60\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json();",
+                  "pm.test('silenciada hasta una hora', () => {",
+                  "  pm.expect(r.state).to.eql('SNOOZED');",
+                  "  pm.expect(r.snoozedUntil).to.be.a('string');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Crear la regla de API",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{host}}/api/alerts/rules/api",
+              "host": [
+                "{{host}}"
+              ],
+              "path": [
+                "api",
+                "alerts",
+                "rules",
+                "api"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman API {{runId}}\",\n  \"severity\": \"MEDIUM\",\n  \"api\": {\n    \"pathPattern\": \"/api/partners/00000000-0000-0000-0000-000000000000\",\n    \"method\": \"GET\",\n    \"statusMin\": 404,\n    \"statusMax\": 404\n  }\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "if (pm.response.code >= 400) console.log(pm.response.text());",
+                  "pm.collectionVariables.set('apiRuleId', pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Llamada que responde 404",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{host}}/api/partners/00000000-0000-0000-0000-000000000000",
+              "host": [
+                "{{host}}"
+              ],
+              "path": [
+                "api",
+                "partners",
+                "00000000-0000-0000-0000-000000000000"
+              ]
+            },
+            "description": "El gateway informa cada llamada a la API a alerts-service; esta coincide con la regla anterior."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 404', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "La llamada generó un aviso",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{host}}/api/alerts/notifications?size=50",
+              "host": [
+                "{{host}}"
+              ],
+              "path": [
+                "api",
+                "alerts",
+                "notifications"
+              ],
+              "query": [
+                {
+                  "key": "size",
+                  "value": "50"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Espera a que el proceso en segundo plano termine (3 s).",
+                  "setTimeout(() => {}, 3000);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const n = (pm.response.json().items || []).find(i => i.ruleId === pm.collectionVariables.get('apiRuleId'));",
+                  "pm.test('aviso de la regla de API', () => {",
+                  "  pm.expect(n, 'aviso de la regla').to.exist;",
+                  "  pm.expect(n.title).to.eql('404 en GET /api/partners/00000000-0000-0000-0000-000000000000');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "La vigilancia de certificados existe",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{host}}/api/alerts/rules",
+              "host": [
+                "{{host}}"
+              ],
+              "path": [
+                "api",
+                "alerts",
+                "rules"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const cert = pm.response.json().find(r => r.kind === 'CERT');",
+                  "pm.test('una regla de certificados con umbrales', () => {",
+                  "  pm.expect(cert, 'regla CERT').to.exist;",
+                  "  pm.expect(cert.cert.thresholds.length).to.be.above(0);",
+                  "});",
+                  "if (cert) pm.collectionVariables.set('certRuleId', cert.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "La vigilancia de certificados no se elimina (409)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{host}}/api/alerts/rules/{{certRuleId}}",
+              "host": [
+                "{{host}}"
+              ],
+              "path": [
+                "api",
+                "alerts",
+                "rules",
+                "{{certRuleId}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 409', () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reconocimiento en la bitácora",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{host}}/api/audit-logs?eventType=ALERT_NOTIFICATION_ACKNOWLEDGED&actor={{adminUser}}&size=5",
+              "host": [
+                "{{host}}"
+              ],
+              "path": [
+                "api",
+                "audit-logs"
+              ],
+              "query": [
+                {
+                  "key": "eventType",
+                  "value": "ALERT_NOTIFICATION_ACKNOWLEDGED"
+                },
+                {
+                  "key": "actor",
+                  "value": "{{adminUser}}"
+                },
+                {
+                  "key": "size",
+                  "value": "5"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('hay eventos', () => pm.expect(pm.response.json().totalElements).to.be.above(0));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Eliminar la regla de datos",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{host}}/api/alerts/rules/{{dataRuleId}}",
+              "host": [
+                "{{host}}"
+              ],
+              "path": [
+                "api",
+                "alerts",
+                "rules",
+                "{{dataRuleId}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 204', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Eliminar la regla de API",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{host}}/api/alerts/rules/{{apiRuleId}}",
+              "host": [
+                "{{host}}"
+              ],
+              "path": [
+                "api",
+                "alerts",
+                "rules",
+                "{{apiRuleId}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 204', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
     }
   ],
   "event": [
@@ -653,6 +1527,30 @@
     },
     {
       "key": "testRecipient",
+      "value": ""
+    },
+    {
+      "key": "runId",
+      "value": ""
+    },
+    {
+      "key": "alertRecipient",
+      "value": ""
+    },
+    {
+      "key": "dataRuleId",
+      "value": ""
+    },
+    {
+      "key": "apiRuleId",
+      "value": ""
+    },
+    {
+      "key": "certRuleId",
+      "value": ""
+    },
+    {
+      "key": "notificationId",
       "value": ""
     }
   ]
