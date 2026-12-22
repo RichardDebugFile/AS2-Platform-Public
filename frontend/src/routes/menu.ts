@@ -1,5 +1,7 @@
 import {
+    AlertOutlined,
     AuditOutlined,
+    BellOutlined,
     CloudServerOutlined,
     DashboardOutlined,
     FileTextOutlined,
@@ -56,11 +58,15 @@ export const MENU: MenuSection[] = [
         label: "nav.documentsGroup",
         entries: [{ path: "/documents", label: "nav.documents", icon: FileTextOutlined }],
     },
-    // Alertas (HU-21): por ahora solo la configuracion del correo (AS2-106), que es de ADMIN.
+    // Alertas (HU-21): avisos y reglas para todos (solo ADMIN cambia las reglas) y el correo, de ADMIN.
     {
         key: "alerts",
         label: "nav.alertsGroup",
-        entries: [{ path: "/alerts/smtp", label: "nav.smtp", roles: ADMIN_ONLY, icon: MailOutlined }],
+        entries: [
+            { path: "/alerts/notifications", label: "nav.alertNotifications", icon: BellOutlined },
+            { path: "/alerts/rules", label: "nav.alertRules", icon: AlertOutlined },
+            { path: "/alerts/smtp", label: "nav.smtp", roles: ADMIN_ONLY, icon: MailOutlined },
+        ],
     },
     {
         key: "audit",

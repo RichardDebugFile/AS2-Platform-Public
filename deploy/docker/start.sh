@@ -27,6 +27,8 @@ paso 3/4 "Almacenamiento de las carpetas de los socios"
 
 paso 4/4 "Arrancando y esperando a que todos los servicios esten sanos"
 docker compose up -d --wait --wait-timeout 300
+# Usuarios de la base que agregan historias posteriores (alerts_reader, HU-21) en una base ya creada.
+./db/ensure-roles.sh
 docker compose ps --format 'table {{.Service}}\t{{.Status}}'
 
 set -a; . ./.env; set +a

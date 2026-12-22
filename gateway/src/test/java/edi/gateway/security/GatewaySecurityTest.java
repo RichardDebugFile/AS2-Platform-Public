@@ -240,6 +240,18 @@ class GatewaySecurityTest {
     }
 
     @Test
+    void reglasDeAlerta_soloAdminLasModifica_operadorReconoceAvisos() {
+        dejoPasar(client.get().uri("/api/alerts/rules").cookie("access_token", AUDITOR).exchange());
+        navegador(client.post().uri("/api/alerts/rules/api"), OPERADOR).exchange().expectStatus().isForbidden();
+        navegador(client.post().uri("/api/alerts/rules/data/preview"), OPERADOR).exchange().expectStatus().isForbidden();
+        navegador(client.put().uri("/api/alerts/rules/x"), OPERADOR).exchange().expectStatus().isForbidden();
+        navegador(client.delete().uri("/api/alerts/rules/x/subscriptions/y"), OPERADOR).exchange().expectStatus().isForbidden();
+        dejoPasar(navegador(client.post().uri("/api/alerts/rules/api"), ADMIN).exchange());
+        dejoPasar(navegador(client.post().uri("/api/alerts/notifications/x/acknowledge"), OPERADOR).exchange());
+        navegador(client.post().uri("/api/alerts/notifications/x/acknowledge"), AUDITOR).exchange().expectStatus().isForbidden();
+    }
+
+    @Test
     void smtpConfig_soloAdmin() {
         client.get().uri("/api/smtp-config").cookie("access_token", OPERADOR).exchange().expectStatus().isForbidden();
         navegador(client.delete().uri("/api/smtp-config/abc"), OPERADOR).exchange().expectStatus().isForbidden();

@@ -45,6 +45,8 @@
     "documentsGroup": "Documents",
     "documents": "EDI documents",
     "alertsGroup": "Alerts",
+    "alertNotifications": "Notices",
+    "alertRules": "Alert rules",
     "smtp": "Email settings",
     "auditGroup": "Audit",
     "audit": "Audit log",
