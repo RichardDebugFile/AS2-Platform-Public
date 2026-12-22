@@ -7,11 +7,33 @@ Qué cambia en cada versión y para qué sirve. Escrito para quien administra o 
 ## Sin publicar
 
 ### Novedades
+- Alertas y avisos por correo (HU-21). Tres tipos de regla: llamadas a la API que responden con ciertos
+  códigos o tardan más de lo indicado (el gateway informa cada llamada; las iguales en la misma hora se
+  agrupan), consultas SELECT de solo lectura sobre la base de documentos con su horario, y la vigilancia
+  diaria de certificados de los socios y del TLS propio con umbrales de días (30, 15 y 7 por defecto; el
+  último, urgente). Cada regla tiene destinatarios, severidad y estado activa, pausada o silenciada por
+  unas horas. Los avisos se envían por correo con el servidor configurado, registran cada intento, se
+  reintentan si fallan y, al reconocerlos con una nota, dejan de repetirse. Solo el administrador cambia
+  las reglas; todos los roles consultan y reconocen avisos. Variables nuevas `ALERTS_INGEST_TOKEN` y
+  `ALERTS_READER_DB_PASSWORD`, que `init-env.sh` añade a un `.env` existente.
+- Consola más clara (HU-25). Inicio abre con "Requiere atención": los documentos con error, cada uno
+  enlazado a su detalle, y los certificados por caducar; las cifras se comparan con el periodo anterior.
+  Un documento con error dice la causa registrada y qué hacer. La ficha del socio guarda todas sus pestañas
+  con un solo botón, marca las que tienen cambios y configura el MDN en un solo lugar; las acciones de
+  baja y borrado quedan en "Más acciones".
+- Carga, menú y movimiento (HU-25). Esqueletos mientras cargan las tablas, estados vacíos con el siguiente
+  paso, barra lateral que se pliega a iconos (y se recuerda), menú desde un botón en pantallas angostas,
+  el mismo selector de idioma en toda la consola y animaciones breves que se apagan con "reducir
+  movimiento" del sistema.
 - Indicador de estado único en la consola (HU-25). Documentos, bitácora, socios, carpetas, certificados,
   usuarios y estado del sistema muestran el estado con una forma, un color y un texto; el código técnico
   aparece al pasar el cursor. Los documentos usan la misma clasificación que el tablero de Inicio.
 - Modo oscuro de la consola (HU-25). Un botón en la cabecera alterna entre modo claro y oscuro; la
   consola recuerda la elección en el navegador y, la primera vez, sigue la preferencia del sistema.
+- En Windows, `start.bat` levanta la plataforma completa en Docker (con OpenAS2 como socio de prueba) y
+  abre `https://localhost`; `stop.bat` la detiene sin borrar datos. El modo desarrollo pasa a
+  `scripts\win\dev-start.bat`, `dev-stop.bat` y `dev-build.bat`, y se quitan los siete lanzadores por
+  servicio que ya no se usaban (AS2-166).
 - Despliegue en una máquina virtual de Azure (HU-22). `deploy/azure` crea la infraestructura, prepara el
   servidor, obtiene y renueva un certificado de Let's Encrypt y apaga la máquina cada noche. `smoke-test.sh` también comprueba un
   servidor con nombre público (`SMOKE_HOST`).
@@ -31,6 +53,10 @@ Qué cambia en cada versión y para qué sirve. Escrito para quien administra o 
 ### Correcciones
 - `init-env.sh` ya no muestra la contraseña del administrador cuando no corre en una terminal, para que no
   quede en los logs del pipeline; sigue disponible en `ADMIN_PASSWORD` del `.env`.
+- En el modo desarrollo de Windows, Estado del sistema e Inicio decían "No se pudo conectar con el
+  servidor" aunque los servicios respondían: el gateway no daba permiso CORS a la consola en sus propios
+  endpoints. Además, `dev-start.bat` compila antes de arrancar si algún servicio quedó con una versión
+  vieja (AS2-166).
 - Cuando una consulta falla, Inicio y Documentos dicen "No se pudo consultar" con un botón para
   reintentar, en lugar de mostrar ceros o "no hay datos" (HU-25).
 - La bitácora traduce los 12 eventos de fallo y de acuses que antes aparecían con su código interno, como

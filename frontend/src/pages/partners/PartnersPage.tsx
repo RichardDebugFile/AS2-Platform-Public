@@ -1,5 +1,6 @@
-import { PlusOutlined } from "@ant-design/icons";
-import { App, Button, Input, Modal, Segmented, Space, Table, Tag, Typography } from "antd";
+import { EllipsisOutlined, PlusOutlined } from "@ant-design/icons";
+import type { MenuProps } from "antd";
+import { App, Button, Dropdown, Input, Modal, Segmented, Space, Table, Tag, Typography } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -7,7 +8,9 @@ import { hasAnyRole, useAuthStore } from "../../store/authStore";
 import { usePartnersStore, type Partner } from "../../store/partnersStore";
 import PartnerDrawer from "./PartnerDrawer";
 import { STATE_COLOR } from "./folderStyles";
+import EmptyState from "../../components/EmptyState";
 import StatusIndicator from "../../components/StatusIndicator";
+import { tableStates } from "../../components/tableStates";
 import { folderHealthLevel } from "../../components/status";
 
 /** Socios comerciales: todos los roles consultan; ADMIN y OPERATOR registran y editan. */
@@ -104,39 +107,67 @@ export default function PartnersPage() {
         {
             title: t("list.columns.actions"),
             key: "actions",
-            render: (_: unknown, p: Partner) => (
-                <Space wrap>
-                    {p.active && (
-                        <Button size="small" onClick={() => setDrawer({ partner: p })}>
-                            {canEdit ? t("list.edit") : t("list.view")}
-                        </Button>
-                    )}
-                    {canEdit && p.active && (
-                        <Button size="small" danger onClick={() => deactivate(p)}>
-                            {t("list.deactivate")}
-                        </Button>
-                    )}
-                    {canEdit && !p.active && (
-                        <Button size="small" onClick={() => void reactivate(p)}>
-                            {t("list.activate")}
-                        </Button>
-                    )}
-                    {isAdmin && !p.active && (
-                        <Button
-                            size="small"
-                            danger
-                            onClick={() => {
-                                setConfirmText("");
-                                setPurging(p);
-                            }}
-                        >
-                            {t("list.purge")}
-                        </Button>
-                    )}
-                </Space>
-            ),
+            // Las acciones destructivas van en "Más acciones", lejos de las frecuentes (AS2-149, H12).
+            render: (_: unknown, p: Partner) => {
+                const more: MenuProps["items"] = [
+                    ...(canEdit && p.active ? [{ key: "deactivate", danger: true, label: t("list.deactivate") }] : []),
+                    ...(isAdmin && !p.active ? [{ key: "purge", danger: true, label: t("list.purge") }] : []),
+                ];
+                const onMore: MenuProps["onClick"] = ({ key }) => {
+                    if (key === "deactivate") deactivate(p);
+                    if (key === "purge") {
+                        setConfirmText("");
+                        setPurging(p);
+                    }
+                };
+                return (
+                    <Space wrap>
+                        {p.active && (
+                            <Button size="small" onClick={() => setDrawer({ partner: p })}>
+                                {canEdit ? t("list.edit") : t("list.view")}
+                            </Button>
+                        )}
+                        {canEdit && !p.active && (
+                            <Button size="small" onClick={() => void reactivate(p)}>
+                                {t("list.activate")}
+                            </Button>
+                        )}
+                        {more.length > 0 && (
+                            <Dropdown menu={{ items: more, onClick: onMore }} trigger={["click"]}>
+                                <Button
+                                    size="small"
+                                    type="text"
+                                    icon={<EllipsisOutlined />}
+                                    aria-label={t("list.more", { name: p.as2Name })}
+                                />
+                            </Dropdown>
+                        )}
+                    </Space>
+                );
+            },
         },
     ];
+
+    // Vacío con el siguiente paso: quitar la búsqueda o registrar el primer socio (AS2-148).
+    let emptyState = <EmptyState message={t(showInactive ? "list.emptyInactive" : "list.empty")} />;
+    if (query.trim()) {
+        emptyState = (
+            <EmptyState
+                message={t("list.noMatch", { query: query.trim() })}
+                actionLabel={t("list.clearSearch")}
+                onAction={() => setQuery("")}
+            />
+        );
+    } else if (canEdit && !showInactive) {
+        emptyState = (
+            <EmptyState
+                message={t("list.empty")}
+                actionLabel={t("list.new")}
+                actionIcon={<PlusOutlined />}
+                onAction={() => setDrawer({ partner: null })}
+            />
+        );
+    }
 
     return (
         <>
@@ -153,6 +184,7 @@ export default function PartnersPage() {
                     <Input.Search
                         allowClear
                         placeholder={t("list.search")}
+                        value={query}
                         onChange={(e) => setQuery(e.target.value)}
                         onSearch={setQuery}
                         style={{ width: 320 }}
@@ -170,8 +202,7 @@ export default function PartnersPage() {
                 rowKey="id"
                 columns={columns}
                 dataSource={visible}
-                loading={loading}
-                locale={{ emptyText: t("list.empty") }}
+                {...tableStates(loading, visible.length, emptyState)}
                 pagination={{ pageSize: 20, hideOnSinglePage: true }}
                 scroll={{ x: true }}
             />

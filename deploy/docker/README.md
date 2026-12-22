@@ -169,6 +169,9 @@ temporales como en desarrollo.
 | `AUTH_JWT_PRIVATE_KEY_PEM`, `AUTH_JWT_PUBLIC_KEY_PEM` | Par RSA de los JWT (fijo: reiniciar no cierra sesiones) |
 | `AUTH_MFA_SECRET_KEY` | Clave AES de los secretos MFA |
 | `PARTNERS_SECRET_KEY` | Clave AES de las claves de autenticación básica de los socios (se añade a un `.env` existente) |
+| `ALERTS_SECRET_KEY` | Clave AES de la contraseña del servidor de correo |
+| `ALERTS_INGEST_TOKEN` | Token compartido entre el gateway y alerts-service para informar cada llamada a la API (reglas de alerta por API; se añade a un `.env` existente) |
+| `ALERTS_READER_DB_PASSWORD` | Contraseña de `alerts_reader`, usuario de solo lectura de la base de documentos con el que corren las reglas de datos (se añade a un `.env` existente; `start.sh` crea el usuario si la base ya existía) |
 | `ADMIN_USER`, `ADMIN_PASSWORD`, `ADMIN_EMAIL` | Administrador inicial |
 | `AS2_SPIKE_ENABLED` | Envío de prueba a OpenAS2 desde la consola (por defecto `true`; el servidor de Azure lo apaga) |
 | `BACKUP_INTERVAL_SECONDS`, `BACKUP_RETENTION_DAYS` | Frecuencia y retención del respaldo (opcionales) |
@@ -276,7 +279,7 @@ npx -y newman@6.2.1 run partners-service/postman/partners-service.postman_collec
 | `documents-service` | Interpretar, validar y generar X12; registro en el repositorio, reenvío con el mismo Message-ID, detalle, contenido, tablero y consistencia; permisos de AUDITOR |
 | `as2-adapter` | Envío AS2 de prueba a OpenAS2 con MDN firmado (necesita el perfil `demo`), 403 con AUDITOR y 401 sin sesión |
 | `partners-service` | Socios, bitácora, certificados con doble compuerta y catálogo de tipos de documento ("Carpetas" necesita además la carpeta compartida del ERP) |
-| `alerts-service` | Configuración SMTP sin devolver la contraseña, correo de prueba que llega a Mailpit, 502 con la causa si el servidor no responde y la bitácora de esos cambios (necesita el perfil `demo`; deja guardada la configuración de Mailpit) |
+| `alerts-service` | Configuración SMTP sin devolver la contraseña, correo de prueba que llega a Mailpit, 502 con la causa si el servidor no responde y la bitácora de esos cambios; reglas de alerta: consulta que modifica datos rechazada, regla de datos cuyo aviso llega a Mailpit, reconocimiento que evita repetirlo, silencio, regla de API alimentada por el gateway y vigilancia de certificados que no se elimina (necesita el perfil `demo`; deja guardada la configuración de Mailpit y elimina las reglas que crea) |
 
 Los usuarios, socios y documentos que crean llevan nombres aleatorios y se desactivan o se borran al
 final de cada colección; ninguna escribe credenciales en el repositorio.

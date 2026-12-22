@@ -60,6 +60,9 @@ fi
 grep -q '^PARTNERS_SECRET_KEY=' .env || echo "PARTNERS_SECRET_KEY=$(openssl rand -base64 32)" >> .env
 # Contrasena SMTP cifrada de alerts-service (AS2-106).
 grep -q '^ALERTS_SECRET_KEY=' .env || echo "ALERTS_SECRET_KEY=$(openssl rand -base64 32)" >> .env
+# Token compartido gateway -> alerts-service y usuario de solo lectura de las reglas DATA (HU-21).
+grep -q '^ALERTS_INGEST_TOKEN=' .env || echo "ALERTS_INGEST_TOKEN=$(rand)" >> .env
+grep -q '^ALERTS_READER_DB_PASSWORD=' .env || echo "ALERTS_READER_DB_PASSWORD=$(rand)" >> .env
 
 mkdir -p certs backups
 if [ ! -f certs/tls.crt ] || [ ! -f certs/tls.key ]; then

@@ -42,7 +42,7 @@ describe("envio AS2 de prueba", () => {
         fetchMock.mockResolvedValue(json(200, ok));
         renderSend();
 
-        fireEvent.click(screen.getByRole("button", { name: /Enviar por AS2/ }));
+        fireEvent.click(screen.getByRole("button", { name: /Enviar al socio de prueba/ }));
 
         const dialog = await screen.findByRole("dialog");
         expect(within(dialog).getByText(/Entregado/)).toBeInTheDocument();
@@ -61,7 +61,7 @@ describe("envio AS2 de prueba", () => {
         fetchMock.mockResolvedValue(json(200, { ...ok, delivered: false, micMatches: false }));
         renderSend();
 
-        fireEvent.click(screen.getByRole("button", { name: /Enviar por AS2/ }));
+        fireEvent.click(screen.getByRole("button", { name: /Enviar al socio de prueba/ }));
 
         const dialog = await screen.findByRole("dialog");
         expect(within(dialog).getByText(/No entregado/)).toBeInTheDocument();
@@ -72,7 +72,7 @@ describe("envio AS2 de prueba", () => {
         fetchMock.mockResolvedValue(json(502, { error: "Connection refused" }));
         renderSend();
 
-        fireEvent.click(screen.getByRole("button", { name: /Enviar por AS2/ }));
+        fireEvent.click(screen.getByRole("button", { name: /Enviar al socio de prueba/ }));
 
         const dialog = await screen.findByRole("dialog");
         expect(within(dialog).getByText("El motor AS2 o el socio de prueba no respondió, o el envío falló.")).toBeInTheDocument();
@@ -83,7 +83,7 @@ describe("envio AS2 de prueba", () => {
         fetchMock.mockResolvedValue(json(503, { code: "SERVICE_UNAVAILABLE", message: "El servicio as2-adapter no responde", error: "El servicio as2-adapter no responde" }));
         renderSend();
 
-        fireEvent.click(screen.getByRole("button", { name: /Enviar por AS2/ }));
+        fireEvent.click(screen.getByRole("button", { name: /Enviar al socio de prueba/ }));
 
         const dialog = await screen.findByRole("dialog");
         expect(within(dialog).getByText("El motor AS2 o el socio de prueba no respondió, o el envío falló.")).toBeInTheDocument();
@@ -92,7 +92,7 @@ describe("envio AS2 de prueba", () => {
 
     it("sin documento el boton esta deshabilitado", async () => {
         renderSend(null);
-        await waitFor(() => expect(screen.getByRole("button", { name: /Enviar por AS2/ })).toBeDisabled());
+        await waitFor(() => expect(screen.getByRole("button", { name: /Enviar al socio de prueba/ })).toBeDisabled());
         expect(fetchMock).not.toHaveBeenCalled();
     });
 });

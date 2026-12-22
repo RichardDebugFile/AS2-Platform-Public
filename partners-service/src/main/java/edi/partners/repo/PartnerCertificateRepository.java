@@ -32,4 +32,12 @@ public interface PartnerCertificateRepository extends JpaRepository<PartnerCerti
             order by c.validTo
             """)
     List<PartnerCertificate> findExpiring(Instant now, Instant until);
+
+    /** Activos de socios activos que caducan antes de {@code until}, tambien los ya caducados (HU-21). */
+    @Query("""
+            select c from PartnerCertificate c join fetch c.partner p
+            where c.active = true and p.active = true and c.validTo <= :until
+            order by c.validTo
+            """)
+    List<PartnerCertificate> findActiveUntil(Instant until);
 }

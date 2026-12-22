@@ -105,14 +105,18 @@ describe("pantalla de socios", () => {
         await screen.findByText("SOCIO-A");
         fireEvent.change(screen.getByPlaceholderText("Buscar por identificador o nombre"), { target: { value: "otro" } });
         expect(screen.queryByText("SOCIO-A")).not.toBeInTheDocument();
-        expect(screen.getByText("No hay socios registrados")).toBeInTheDocument();
+        expect(screen.getByText('Ningún socio coincide con "otro"')).toBeInTheDocument();
+
+        fireEvent.click(screen.getByRole("button", { name: "Quitar la búsqueda" }));
+        expect(await screen.findByText("SOCIO-A")).toBeInTheDocument();
+        expect(screen.getByPlaceholderText("Buscar por identificador o nombre")).toHaveValue("");
     });
 
     it("un AUDITOR solo consulta: sin alta, sin baja y el detalle en solo lectura", async () => {
         renderAs(AUDITOR);
         await screen.findByText("SOCIO-A");
         expect(screen.queryByRole("button", { name: /Nuevo socio/ })).not.toBeInTheDocument();
-        expect(screen.queryByRole("button", { name: "Dar de baja" })).not.toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "Más acciones de SOCIO-A" })).not.toBeInTheDocument();
         fireEvent.click(screen.getByRole("button", { name: "Ver" }));
         expect(await screen.findByText("Socio SOCIO-A (solo lectura)")).toBeInTheDocument();
         expect(screen.queryByRole("button", { name: "Guardar" })).not.toBeInTheDocument();
@@ -215,26 +219,72 @@ describe("pantalla de socios", () => {
         expect(screen.queryByText(/Pendiente de configurar/)).not.toBeInTheDocument();
     });
 
-    it("guarda la pestana de entrada con su propio PUT", async () => {
+    it("un solo Guardar: marca la pestana con cambios y guarda solo esa configuracion (AS2-149)", async () => {
         renderAs(OPERATOR);
         await screen.findByText("SOCIO-A");
         fireEvent.click(screen.getByRole("button", { name: "Editar" }));
         const folder = await screen.findByLabelText("Carpeta de entrada");
         await waitFor(() => expect(folder).toHaveValue("/data/partners/SOCIO-A/Incoming"));
+        expect(screen.getByTestId("pending-summary")).toHaveTextContent("Sin cambios por guardar");
+        expect(screen.getByRole("button", { name: "Guardar" })).toBeDisabled();
+        expect(screen.queryByRole("button", { name: "Guardar esta pestaña" })).not.toBeInTheDocument();
+
         fireEvent.change(folder, { target: { value: "/data/partners/SOCIO-A/Recibidos" } });
-        fireEvent.click(screen.getByRole("tab", { name: "Entrada" }));
-        const pane = screen.getByRole("tabpanel", { name: "Entrada" });
-        fireEvent.click(within(pane).getByRole("button", { name: "Guardar esta pestaña" }));
-        await waitFor(() => expect(calls().some((c) => c.url === "/partners/p1/incoming-config")).toBe(true));
+        expect(screen.getByRole("tab", { name: /Entrada/ })).toContainElement(screen.getByRole("img", { name: "Cambios sin guardar" }));
+        expect(screen.getByTestId("pending-summary")).toHaveTextContent("Se guardarán: Entrada");
+        fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
+
+        await waitFor(() => expect(calls().some((c) => c.method === "PUT" && c.url === "/partners/p1/incoming-config")).toBe(true));
         expect(calls().find((c) => c.method === "PUT" && c.url === "/partners/p1/incoming-config")?.body).toEqual({
             incomingFolder: "/data/partners/SOCIO-A/Recibidos",
         });
+        expect(calls().some((c) => c.method === "PUT" && c.url === "/partners/p1")).toBe(false);
+        expect(calls().some((c) => c.url === "/partners/p1/outgoing-config" && c.method === "PUT")).toBe(false);
+    });
+
+    it("una configuracion invalida lleva a su pestana y no guarda nada", async () => {
+        renderAs(OPERATOR);
+        await screen.findByText("SOCIO-A");
+        fireEvent.click(screen.getByRole("button", { name: "Editar" }));
+        const folder = await screen.findByLabelText("Carpeta de entrada");
+        await waitFor(() => expect(folder).toHaveValue("/data/partners/SOCIO-A/Incoming"));
+        fireEvent.change(screen.getByLabelText("Nombre comercial"), { target: { value: "Otro nombre" } });
+        fireEvent.change(folder, { target: { value: "" } });
+        fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
+
+        await waitFor(() => expect(screen.getByRole("tab", { name: /Entrada/ })).toHaveAttribute("aria-selected", "true"));
+        expect(calls().some((c) => c.method === "PUT")).toBe(false);
+    });
+
+    it("el MDN se edita en su pestana y el socio guarda el mismo modo (AS2-149, H03)", async () => {
+        renderAs(OPERATOR);
+        await screen.findByText("SOCIO-A");
+        fireEvent.click(screen.getByRole("button", { name: "Editar" }));
+        await waitFor(() => expect(screen.getByLabelText("Carpeta de entrada")).toHaveValue("/data/partners/SOCIO-A/Incoming"));
+
+        fireEvent.click(screen.getByRole("tab", { name: /Seguridad AS2/ }));
+        const security = screen.getByRole("tabpanel", { name: /Seguridad AS2/ });
+        const reference = within(security).getByTestId("mdn-reference");
+        expect(reference).toHaveTextContent("Entrega del MDN: Síncrono. Se configura en la pestaña MDN.");
+        expect(within(security).queryByRole("combobox", { name: "Entrega del MDN" })).not.toBeInTheDocument();
+        fireEvent.click(within(reference).getByRole("button", { name: "Ir a MDN" }));
+        await waitFor(() => expect(screen.getByRole("tab", { name: /MDN/ })).toHaveAttribute("aria-selected", "true"));
+
+        const mdnPane = screen.getByRole("tabpanel", { name: /MDN/ });
+        fireEvent.change(within(mdnPane).getByLabelText("Carpeta local"), { target: { value: "/data/partners/SOCIO-A/Acuses" } });
+        fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
+        await waitFor(() => expect(calls().some((c) => c.method === "PUT" && c.url === "/partners/p1/mdn-config")).toBe(true));
+        const put = calls().find((c) => c.method === "PUT" && c.url === "/partners/p1")?.body;
+        expect(put.mdnMode).toBe("SYNC");
     });
 
     it("da de baja tras confirmar", async () => {
         renderAs(OPERATOR);
         await screen.findByText("SOCIO-A");
-        fireEvent.click(screen.getByRole("button", { name: "Dar de baja" }));
+        // La baja está en "Más acciones", no junto a Editar (AS2-149, H12).
+        expect(screen.queryByRole("button", { name: "Dar de baja" })).not.toBeInTheDocument();
+        fireEvent.click(screen.getByRole("button", { name: "Más acciones de SOCIO-A" }));
+        fireEvent.click(await screen.findByRole("menuitem", { name: "Dar de baja" }));
         const dialog = await screen.findByRole("dialog");
         fireEvent.click(within(dialog).getByRole("button", { name: "Dar de baja" }));
         await waitFor(() => expect(calls().some((c) => c.method === "DELETE" && c.url === "/partners/p1")).toBe(true));
@@ -245,7 +295,8 @@ describe("pantalla de socios", () => {
         await screen.findByText("SOCIO-A");
         fireEvent.click(screen.getByText("Dados de baja"));
         expect(await screen.findByText("SOCIO-VIEJO")).toBeInTheDocument();
-        fireEvent.click(screen.getByRole("button", { name: "Borrar definitivamente" }));
+        fireEvent.click(screen.getByRole("button", { name: "Más acciones de SOCIO-VIEJO" }));
+        fireEvent.click(await screen.findByRole("menuitem", { name: "Borrar definitivamente" }));
         const dialog = await screen.findByRole("dialog");
         const ok = within(dialog).getByRole("button", { name: "Borrar" });
         expect(ok).toBeDisabled();
@@ -261,7 +312,7 @@ describe("pantalla de socios", () => {
         await screen.findByText("SOCIO-A");
         fireEvent.click(screen.getByText("Dados de baja"));
         await screen.findByText("SOCIO-VIEJO");
-        expect(screen.queryByRole("button", { name: "Borrar definitivamente" })).not.toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "Más acciones de SOCIO-VIEJO" })).not.toBeInTheDocument();
         fireEvent.click(screen.getByRole("button", { name: "Reactivar" }));
         await waitFor(() => expect(calls().some((c) => c.method === "PATCH" && c.url === "/partners/p2/status")).toBe(true));
     });

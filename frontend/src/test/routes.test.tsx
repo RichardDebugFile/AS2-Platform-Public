@@ -96,6 +96,15 @@ describe("rutas y menu por rol", () => {
         expect(screen.queryByText(/no tiene acceso/)).not.toBeInTheDocument();
     });
 
+    it("un AUDITOR abre los avisos desde /alerts y no la configuracion de correo", async () => {
+        signIn(AUDITOR);
+        renderAt("/alerts");
+        expect(await screen.findByRole("heading", { level: 1, name: "Avisos" })).toBeInTheDocument();
+        const menu = await screen.findByRole("menu");
+        expect(within(menu).getByText("Reglas de alerta")).toBeInTheDocument();
+        expect(within(menu).queryByText("Configuración de correo")).not.toBeInTheDocument();
+    });
+
     it("con sesion, el login lleva al inicio", async () => {
         signIn(ADMIN);
         renderAt("/");
@@ -103,7 +112,7 @@ describe("rutas y menu por rol", () => {
     });
 
     it("menuFor quita las entradas de otros roles y las categorias vacias", () => {
-        expect(menuFor(["OPERATOR"]).map((s) => s.key)).toEqual(["operation", "partners", "documents", "audit"]);
+        expect(menuFor(["OPERATOR"]).map((s) => s.key)).toEqual(["operation", "partners", "documents", "alerts", "audit"]);
         expect(menuFor(["ADMIN"]).map((s) => s.key)).toContain("administration");
         expect(menuFor(undefined).map((s) => s.key)).not.toContain("administration");
     });

@@ -1,4 +1,4 @@
-import { Alert, Card, Descriptions, Space, Spin, Typography } from "antd";
+import { Alert, Card, Descriptions, Skeleton, Space, Typography } from "antd";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { as2Api, type PresentedCertificate, type ServerProfile } from "../../service/as2Api";
@@ -40,8 +40,15 @@ export default function ServerProfilePage() {
         ]} />;
     }
 
-    return <Spin spinning={loading}>
-        <Space direction="vertical" size="middle" style={{ width: "100%" }}>
+    // Mientras carga, el esqueleto de las dos tarjetas en lugar de la pantalla en blanco (AS2-148).
+    if (loading) {
+        return <div data-testid="profile-skeleton" aria-busy="true">
+            <Skeleton active paragraph={{ rows: 6 }} />
+            <Skeleton active paragraph={{ rows: 4 }} />
+        </div>;
+    }
+
+    return <Space direction="vertical" size="middle" style={{ width: "100%" }}>
             {errors.length > 0 && <Alert type="warning" showIcon message={errors.join(". ")} />}
             {profile && <Card title={t("as2Certificate")}>
                 <Space direction="vertical" style={{ width: "100%" }}>
@@ -51,6 +58,5 @@ export default function ServerProfilePage() {
                 </Space>
             </Card>}
             {tls && <Card title={t("publicTls")}>{certificate(tls, "tls-public")}</Card>}
-        </Space>
-    </Spin>;
+        </Space>;
 }

@@ -1,4 +1,4 @@
-import { Alert, App, Button, Descriptions, Popconfirm, Space } from "antd";
+import { Alert, App, Button, Descriptions, Popconfirm, Space, Typography } from "antd";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { as2Api, type PartnerPing, type PresentedCertificate, type SendResult } from "../../service/as2Api";
@@ -65,13 +65,24 @@ export default function PartnerTestPanel({ partner, canEdit, isAdmin }: Readonly
     }
 
     return <Space direction="vertical" size="middle" style={{ width: "100%" }}>
-        <Space wrap>
-            <Button disabled={!canEdit || busy} onClick={() => void probe()}>{t("ping")}</Button>
-            <Button disabled={busy} onClick={() => void inspect()}>{t("inspect")}</Button>
-            {production ? <Popconfirm title={t("confirmProduction")} onConfirm={() => send(true)} disabled={!canEdit || !isAdmin || busy}>
-                <Button disabled={!canEdit || !isAdmin || busy}>{t("testSend")}</Button>
-            </Popconfirm> : <Button disabled={!canEdit || busy} onClick={() => void send(false)}>{t("testSend")}</Button>}
-        </Space>
+        {/* Pasos numerados con lo que comprueba cada uno, en el orden sugerido (AS2-149, H13). */}
+        <Typography.Text type="secondary">{t("stepsIntro")}</Typography.Text>
+        <ol className="test-steps">
+            <li>
+                <Button disabled={!canEdit || busy} onClick={() => void probe()}>{t("ping")}</Button>
+                <Typography.Text type="secondary">{t("steps.ping")}</Typography.Text>
+            </li>
+            <li>
+                <Button disabled={busy} onClick={() => void inspect()}>{t("inspect")}</Button>
+                <Typography.Text type="secondary">{t("steps.inspect")}</Typography.Text>
+            </li>
+            <li>
+                {production ? <Popconfirm title={t("confirmProduction")} onConfirm={() => send(true)} disabled={!canEdit || !isAdmin || busy}>
+                    <Button disabled={!canEdit || !isAdmin || busy}>{t("testSend")}</Button>
+                </Popconfirm> : <Button disabled={!canEdit || busy} onClick={() => void send(false)}>{t("testSend")}</Button>}
+                <Typography.Text type="secondary">{t("steps.testSend")}</Typography.Text>
+            </li>
+        </ol>
         {error && <Alert showIcon type="error" message={error} />}
         {ping && <Alert showIcon type={ping.reachable ? "success" : "error"}
             message={ping.reachable ? t("reachable", { code: ping.httpStatus, ms: ping.elapsedMs }) : t(`problems.${ping.problem}`)} />}

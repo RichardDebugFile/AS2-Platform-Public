@@ -1,38 +1,22 @@
-import { GlobalOutlined } from "@ant-design/icons";
-import { Segmented, Select } from "antd";
+import { Segmented } from "antd";
 import { useTranslation } from "react-i18next";
 
-type Props = Readonly<{ variant?: "segmented" | "select" }>;
-
-/** Cambia el idioma de toda la consola; i18next lo recuerda en el navegador. */
-export default function LanguageSelector({ variant = "select" }: Props) {
+/**
+ * Cambia el idioma de toda la consola; i18next lo recuerda en el navegador. Es el mismo control compacto
+ * en el inicio de sesión y en la cabecera (AS2-145, H20).
+ */
+export default function LanguageSelector() {
     const { i18n, t } = useTranslation("common");
     const current = i18n.language?.startsWith("en") ? "en" : "es";
-    const change = (lang: string) => void i18n.changeLanguage(lang);
 
-    if (variant === "segmented") {
-        return (
-            <Segmented
-                aria-label={t("language.label")}
-                value={current}
-                onChange={(v) => change(String(v))}
-                options={[
-                    { label: "ES", value: "es" },
-                    { label: "EN", value: "en" },
-                ]}
-            />
-        );
-    }
     return (
-        <Select
+        <Segmented
             aria-label={t("language.label")}
             value={current}
-            onChange={change}
-            suffixIcon={<GlobalOutlined />}
-            style={{ width: 120 }}
+            onChange={(v) => void i18n.changeLanguage(String(v))}
             options={[
-                { value: "es", label: t("language.es") },
-                { value: "en", label: t("language.en") },
+                { label: <span title={t("language.es")}>ES</span>, value: "es" },
+                { label: <span title={t("language.en")}>EN</span>, value: "en" },
             ]}
         />
     );

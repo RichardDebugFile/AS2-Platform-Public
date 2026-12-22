@@ -42,9 +42,11 @@ services:
       PARTNERS_DB_PASSWORD: ${PARTNERS_DB_PASSWORD:?Ejecute init-env.sh}
       DOCUMENTS_DB_PASSWORD: ${DOCUMENTS_DB_PASSWORD:?Ejecute init-env.sh}
       ALERTS_DB_PASSWORD: ${ALERTS_DB_PASSWORD:?Ejecute init-env.sh}
+      ALERTS_READER_DB_PASSWORD: ${ALERTS_READER_DB_PASSWORD:-}
     volumes:
       - dbdata:/var/lib/postgresql/data
       - ../../db/init/01-create-databases.sql:/docker-entrypoint-initdb.d/01-create-databases.sql:ro
+      - ../../db/init/02-alerts-reader.sql:/docker-entrypoint-initdb.d/02-alerts-reader.sql:ro
       - ./db/10-service-passwords.sh:/docker-entrypoint-initdb.d/10-service-passwords.sh:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres"]
@@ -143,6 +145,13 @@ services:
       ALERTS_SECRET_KEY: ${ALERTS_SECRET_KEY:?Ejecute init-env.sh}
       APP_REQUIRE_SECRETS: "true"
       PARTNERS_SERVICE_URL: http://partners-service:8081
+      AS2_ADAPTER_URL: http://as2-adapter:8085
+      # Eventos de las llamadas a la API que envia el gateway (HU-21); sin token la ingesta queda apagada.
+      ALERTS_INGEST_TOKEN: ${ALERTS_INGEST_TOKEN:-}
+      # Reglas DATA: consultas de solo lectura sobre la base de documentos con el usuario alerts_reader.
+      ALERTS_DATA_DB_URL: jdbc:postgresql://db:5432/documents
+      ALERTS_DATA_DB_USERNAME: alerts_reader
+      ALERTS_DATA_DB_PASSWORD: ${ALERTS_READER_DB_PASSWORD:-alerts_reader}
     depends_on:
       db: { condition: service_healthy }
       partners-service: { condition: service_healthy }
@@ -281,6 +290,9 @@ services:
       DOCUMENTS_SERVICE_URL: http://documents-service:8084
       AS2_ADAPTER_URL: http://as2-adapter:8085
       APP_CORS_ALLOWED_ORIGINS: *cors-origins
+      # Envia a alerts-service cada llamada a la API para las reglas API (HU-21). Sin token no envia nada.
+      ALERTS_INGEST_ENABLED: "true"
+      ALERTS_INGEST_TOKEN: ${ALERTS_INGEST_TOKEN:-}
     depends_on:
       auth-service: { condition: service_healthy }
       partners-service: { condition: service_healthy }
