@@ -6,6 +6,8 @@ Qué cambia en cada versión y para qué sirve. Escrito para quien administra o 
 
 ## Sin publicar
 
+## 1.0.0 — 2026-12-21
+
 ### Novedades
 - Alertas y avisos por correo (HU-21). Tres tipos de regla: llamadas a la API que responden con ciertos
   códigos o tardan más de lo indicado (el gateway informa cada llamada; las iguales en la misma hora se
@@ -45,6 +47,9 @@ Qué cambia en cada versión y para qué sirve. Escrito para quien administra o 
   la aprobación del administrador en GitHub; al aprobarla se enciende la máquina si estaba apagada, se
   respalda la base, se despliega con reversión automática y se comprueba la plataforma desde internet.
 
+- Consola de demostración sin backend (HU-23). `npm run build:demo` genera la consola con datos ficticios
+  que se responden en el navegador, sin peticiones de red, para presentar la plataforma sin servidor.
+
 ### Seguridad
 - Claves obligatorias en el stack (HU-23). auth-service, partners-service y alerts-service no arrancan sin
   sus claves de cifrado, sin el par RSA de los JWT o con la contraseña de ejemplo del administrador; en
@@ -73,6 +78,14 @@ Qué cambia en cada versión y para qué sirve. Escrito para quien administra o 
   después de elegir un valor.
 - En los gráficos de Inicio, "Repetidos" usa un gris neutro en lugar del ámbar, que se confundía con el
   rojo de "Con error" para personas con daltonismo.
+
+### Al actualizar
+- alerts-service aplica la migración V2 (reglas, suscripciones y avisos).
+- Variables nuevas `ALERTS_INGEST_TOKEN` y `ALERTS_READER_DB_PASSWORD`: `init-env.sh` las añade a un `.env`
+  existente, y `start.sh` y el despliegue en Azure lo ejecutan. `db/ensure-roles.sh` crea el usuario de solo
+  lectura `alerts_reader` en una base ya creada.
+- El stack exige sus claves (`APP_REQUIRE_SECRETS=true`): un `.env` hecho a mano con la contraseña de ejemplo
+  del administrador ya no arranca.
 
 ## 0.9.0 — 2026-12-06
 

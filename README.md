@@ -9,9 +9,10 @@ acuses 997, avisos de despacho 856, facturas 810…) con socios comerciales medi
 
 Arquitectura de microservicios Spring Boot con una consola web React.
 
-**Versión 0.9.0.** Además del envío y la recepción AS2 con MDN firmado y acuse 997 (0.8.0), la
-plataforma diagnostica la conexión con cada socio, registra y vigila todos los MDN, envía sola los
-archivos que el ERP deja en `Outgoing` y muestra en Inicio el estado de la operación con reportes CSV.
+**Versión 1.0.0.** Además del intercambio AS2 con MDN, el diagnóstico por socio, el envío automático
+desde carpetas y el tablero (0.9.0), la plataforma avisa por correo según reglas sobre la API, los datos y
+la caducidad de certificados, se instala con un comando, se despliega en Azure con aprobación y tiene una
+consola más clara, con modo oscuro y una versión de demostración sin backend.
 
 ## Módulos
 
