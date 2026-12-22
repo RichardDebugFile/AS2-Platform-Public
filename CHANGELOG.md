@@ -6,6 +6,19 @@ Qué cambia en cada versión y para qué sirve. Escrito para quien administra o 
 
 ## Sin publicar
 
+## 1.0.1 — 2026-12-22
+
+### Correcciones
+- El despliegue en Azure aplica la versión. El script viajaba al servidor por la entrada estándar y el
+  paso que actualiza los usuarios de la base la leía también, así que el resto del script no se ejecutaba
+  y el workflow terminaba en verde con la versión anterior en marcha. Ahora el script se copia a un
+  archivo antes de ejecutarse, rechaza ejecutarse por la entrada estándar y el workflow falla si no
+  recibe la confirmación final de la versión desplegada.
+
+### Al actualizar
+- La identidad federada de Azure debe aceptar el sujeto que GitHub envía ahora, con los identificadores
+  numéricos del propietario y del repositorio (ver `deploy/azure/README.md`).
+
 ## 1.0.0 — 2026-12-21
 
 ### Novedades
