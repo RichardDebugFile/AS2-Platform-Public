@@ -48,7 +48,7 @@ const partner = (id: string, as2Name: string, name: string, type: Partner["partn
     validateMic: true,
     sharedFolderName: as2Name.replaceAll("-", ""),
     contactName: "Contacto de ejemplo",
-    contactEmail: `edi@${host.endsWith("example.com") ? host.split(".").slice(-3).join(".") : "example.com"}`,
+    contactEmail: `edi.${as2Name.toLowerCase()}@example.com`,
     alertOnFailure: true,
     folderState: "LOCAL",
     active: true,

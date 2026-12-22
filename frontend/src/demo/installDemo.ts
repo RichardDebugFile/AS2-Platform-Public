@@ -3,6 +3,12 @@ import { createDemoState, handle, type DemoResponse } from "./demoApi";
 /** Origen ficticio del API en la demostración: el dominio .invalid nunca resuelve (RFC 2606). */
 export const DEMO_ORIGIN = "https://demo.invalid";
 
+/** Ruta y consulta de una URL del API ficticio; null si apunta a cualquier otro origen. */
+function demoPath(url: string): string | null {
+    const parsed = new URL(url, DEMO_ORIGIN + "/");
+    return parsed.origin === DEMO_ORIGIN ? parsed.pathname + parsed.search : null;
+}
+
 function toResponse(r: DemoResponse): Response {
     if (r.status === 204 || r.body === undefined) return new Response(null, { status: r.status === 200 ? 204 : r.status });
     const text = typeof r.body === "string" ? r.body : JSON.stringify(r.body);
@@ -33,11 +39,12 @@ export function installDemo(win: Window & typeof globalThis = window): void {
 
     win.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
         const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
-        if (!url.startsWith(DEMO_ORIGIN)) {
+        const path = demoPath(url);
+        if (path === null) {
             return new Response(JSON.stringify({ message: "La demostración no hace peticiones de red" }), { status: 451 });
         }
         const method = (init?.method ?? "GET").toUpperCase();
-        return toResponse(handle(state, method, url.slice(DEMO_ORIGIN.length), await bodyOf(init)));
+        return toResponse(handle(state, method, path, await bodyOf(init)));
     };
 
     // Descargas (reporte CSV, MDN, archivos de carpetas): se generan en el navegador.
@@ -45,9 +52,10 @@ export function installDemo(win: Window & typeof globalThis = window): void {
         "click",
         (e) => {
             const a = (e.target as Element | null)?.closest?.("a[href]") as HTMLAnchorElement | null;
-            if (!a?.href.startsWith(DEMO_ORIGIN)) return;
+            const path = a ? demoPath(a.href) : null;
+            if (!a || path === null) return;
             e.preventDefault();
-            const r = handle(state, "GET", a.href.slice(DEMO_ORIGIN.length), undefined);
+            const r = handle(state, "GET", path, undefined);
             const text = typeof r.body === "string" ? r.body : JSON.stringify(r.body ?? "");
             const link = win.document.createElement("a");
             link.href = URL.createObjectURL(new Blob([text], { type: "text/plain" }));

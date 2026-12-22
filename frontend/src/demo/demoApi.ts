@@ -265,7 +265,7 @@ const routes: [string, RegExp, Handler][] = [
     }],
 
     // Bitácora.
-    ["GET", /^\/audit-logs\/event-types$/, (s) => ok([...new Set(s.audit.map((e) => e.eventType))].sort())],
+    ["GET", /^\/audit-logs\/event-types$/, (s) => ok([...new Set(s.audit.map((e) => e.eventType))].sort((a, b) => a.localeCompare(b)))],
     ["GET", /^\/audit-logs\/export$/, () => ({ status: 200, body: "\uFEFFfecha_utc;evento;usuario\r\n" })],
     ["GET", /^\/audit-logs$/, (s, _m, q) => ok(page(searchAudit(s, q), q))],
 

@@ -18,7 +18,7 @@ describe("datos de la demostracion (AS2-164)", () => {
         const hosts = [...text.matchAll(/(?:https?:\/\/|@)([a-z0-9.-]+)/g)].map((m) => m[1]);
         expect(hosts.length).toBeGreaterThan(5);
         for (const host of hosts) {
-            expect(host.endsWith("example.com") || host.startsWith("192.0.2."), host).toBe(true);
+            expect(/(^|\.)example\.com$/.test(host) || /^192\.0\.2\.\d+$/.test(host), host).toBe(true);
         }
     });
 
