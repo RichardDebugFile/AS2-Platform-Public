@@ -176,7 +176,7 @@ export default function AlertRulesPage() {
         });
     }
 
-    const ofKind = (kind: AlertKind) => (rules ?? []).filter((r) => r.kind === kind);
+    const ofKind = (kind: AlertKind) => (Array.isArray(rules) ? rules : []).filter((r) => r.kind === kind);
 
     return (
         <Card

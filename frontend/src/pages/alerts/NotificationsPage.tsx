@@ -172,7 +172,7 @@ export default function NotificationsPage() {
                     rowKey="id"
                     {...tableStates(
                         data === null && !error,
-                        data?.items.length ?? 0,
+                        data?.items?.length ?? 0,
                         <EmptyState message={t("notifications.empty")} />,
                     )}
                     dataSource={data?.items ?? []}
