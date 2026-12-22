@@ -27,6 +27,108 @@
     --as2-shadow-card: 0 1px 2px rgba(16, 24, 40, 0.06);
 }
 
+/*
+ * Tonos de estado (HU-25, AS2-146): texto ≥ 4,5:1 sobre su fondo en los dos modos. Sustituyen a los
+ * colores predefinidos de Ant Design en las etiquetas, que daban 3,37:1 en verde (AS2-145, H05).
+ */
+:root {
+    --as2-status-ok-text: #0e6b4d;
+    --as2-status-ok-bg: #e7f5ef;
+    --as2-status-ok-border: #a6d9c5;
+    --as2-status-progress-text: #174ca8;
+    --as2-status-progress-bg: #eaf1fc;
+    --as2-status-progress-border: #b5cdf3;
+    --as2-status-warning-text: #93370d;
+    --as2-status-warning-bg: #fef3e2;
+    --as2-status-warning-border: #f5c98a;
+    --as2-status-error-text: #b42318;
+    --as2-status-error-bg: #fdeceb;
+    --as2-status-error-border: #f4b4ae;
+    --as2-status-info-text: #155b75;
+    --as2-status-info-bg: #e6f4f7;
+    --as2-status-info-border: #b3dde6;
+    --as2-status-accent-text: #5925dc;
+    --as2-status-accent-bg: #f4f3ff;
+    --as2-status-accent-border: #d9d6fe;
+    --as2-status-neutral-text: #475467;
+    --as2-status-neutral-bg: #eef0f3;
+    --as2-status-neutral-border: #e4e7ec;
+}
+
+/* Modo oscuro: mismas variables con valores validados sobre las superficies oscuras (theme.ts). */
+:root[data-theme="dark"] {
+    --as2-color-bg-app: #0b1220;
+    --as2-color-bg-surface: #121a2b;
+    --as2-color-bg-subtle: #1a2436;
+    --as2-color-bg-sidebar: #070d18;
+    --as2-color-bg-sidebar-active: #1c2f4a;
+    --as2-color-bg-selected: #1a2c4d;
+    --as2-color-text-primary: #e6eaf0;
+    --as2-color-text-secondary: #a3adbd;
+    --as2-color-text-link: #6ea0f7;
+    --as2-color-border-default: #2a3548;
+    --as2-color-action-primary: #6ea0f7;
+    --as2-shadow-card: 0 1px 2px rgba(0, 0, 0, 0.4);
+    --as2-status-ok-text: #3cc48a;
+    --as2-status-ok-bg: #0f2e24;
+    --as2-status-ok-border: #1e5a44;
+    --as2-status-progress-text: #8db4f9;
+    --as2-status-progress-bg: #14274a;
+    --as2-status-progress-border: #2b4c85;
+    --as2-status-warning-text: #f2a13b;
+    --as2-status-warning-bg: #33240f;
+    --as2-status-warning-border: #6b4a1a;
+    --as2-status-error-text: #f47a70;
+    --as2-status-error-bg: #3a1a1a;
+    --as2-status-error-border: #73302b;
+    --as2-status-info-text: #3cb8d4;
+    --as2-status-info-bg: #0e2a33;
+    --as2-status-info-border: #1d5566;
+    --as2-status-accent-text: #b9a8fb;
+    --as2-status-accent-bg: #251c47;
+    --as2-status-accent-border: #43348a;
+    --as2-status-neutral-text: #c3cad5;
+    --as2-status-neutral-bg: #232d3f;
+    --as2-status-neutral-border: #334057;
+}
+
+.ant-tag.ant-tag-green,
+.ant-tag.ant-tag-success {
+    color: var(--as2-status-ok-text);
+    background: var(--as2-status-ok-bg);
+    border-color: var(--as2-status-ok-border);
+}
+.ant-tag.ant-tag-blue,
+.ant-tag.ant-tag-geekblue,
+.ant-tag.ant-tag-processing {
+    color: var(--as2-status-progress-text);
+    background: var(--as2-status-progress-bg);
+    border-color: var(--as2-status-progress-border);
+}
+.ant-tag.ant-tag-orange,
+.ant-tag.ant-tag-gold,
+.ant-tag.ant-tag-warning {
+    color: var(--as2-status-warning-text);
+    background: var(--as2-status-warning-bg);
+    border-color: var(--as2-status-warning-border);
+}
+.ant-tag.ant-tag-red,
+.ant-tag.ant-tag-error {
+    color: var(--as2-status-error-text);
+    background: var(--as2-status-error-bg);
+    border-color: var(--as2-status-error-border);
+}
+.ant-tag.ant-tag-cyan {
+    color: var(--as2-status-info-text);
+    background: var(--as2-status-info-bg);
+    border-color: var(--as2-status-info-border);
+}
+.ant-tag.ant-tag-purple {
+    color: var(--as2-status-accent-text);
+    background: var(--as2-status-accent-bg);
+    border-color: var(--as2-status-accent-border);
+}
+
 body {
     margin: 0;
     background: var(--as2-color-bg-app);
@@ -339,4 +441,140 @@ body {
     flex-wrap: wrap;
     gap: var(--as2-spacing-xs) var(--as2-spacing-xl);
     margin: var(--as2-spacing-lg) 0;
+}
+
+/* Etiqueta visible dentro de los filtros desplegables: no desaparece al elegir un valor (AS2-145, H06). */
+.select-prefix-label {
+    color: var(--as2-color-text-secondary);
+    margin-inline-end: var(--as2-spacing-xs);
+}
+.select-prefix-label::after {
+    content: ":";
+}
+
+/* Indicador único de estado (HU-25, AS2-147): forma, color y texto con los tonos de estado. */
+.status-indicator {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 1px 8px;
+    border: 1px solid var(--status-border);
+    border-radius: var(--as2-radius-md);
+    background: var(--status-bg);
+    color: var(--status-text);
+    font-size: 12px;
+    line-height: 20px;
+    white-space: nowrap;
+    --status-mark: var(--status-bg);
+}
+.status-indicator-shape {
+    flex: none;
+}
+.status-indicator-code {
+    opacity: 0.85;
+    font-family: "Roboto Mono", ui-monospace, monospace;
+}
+.status-ok { --status-text: var(--as2-status-ok-text); --status-bg: var(--as2-status-ok-bg); --status-border: var(--as2-status-ok-border); }
+.status-progress { --status-text: var(--as2-status-progress-text); --status-bg: var(--as2-status-progress-bg); --status-border: var(--as2-status-progress-border); }
+.status-warning { --status-text: var(--as2-status-warning-text); --status-bg: var(--as2-status-warning-bg); --status-border: var(--as2-status-warning-border); }
+.status-error { --status-text: var(--as2-status-error-text); --status-bg: var(--as2-status-error-bg); --status-border: var(--as2-status-error-border); }
+.status-neutral { --status-text: var(--as2-status-neutral-text); --status-bg: var(--as2-status-neutral-bg); --status-border: var(--as2-status-neutral-border); }
+
+/* ---- carga, menú y movimiento (HU-25, AS2-148) ---- */
+.app-drawer .ant-drawer-content,
+.app-drawer .ant-drawer-body {
+    background: var(--as2-color-bg-sidebar);
+}
+.app-sider.ant-layout-sider-collapsed .app-brand {
+    justify-content: center;
+    padding: 0;
+}
+.app-sider .ant-menu-item-divider {
+    border-color: rgba(255, 255, 255, 0.12);
+    margin: var(--as2-spacing-sm) var(--as2-spacing-md);
+}
+/* Entrada suave de cada pantalla: corta (160 ms) y sin desplazamiento grande. */
+.app-page {
+    animation: app-page-in 160ms ease-out;
+}
+@keyframes app-page-in {
+    from {
+        opacity: 0;
+        transform: translateY(4px);
+    }
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+@media (max-width: 767px) {
+    .app-header.ant-layout-header {
+        gap: var(--as2-spacing-md);
+        padding: 0 var(--as2-spacing-lg);
+    }
+    .app-user-text {
+        display: none;
+    }
+    .app-main {
+        padding: var(--as2-spacing-lg) var(--as2-spacing-md) 0;
+    }
+    .app-content {
+        padding: var(--as2-spacing-lg);
+    }
+}
+/* "Reducir movimiento" del sistema: sin animaciones ni transiciones (WCAG 2.3.3). */
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+    }
+}
+
+/* Inicio: franja "Requiere atención" (HU-25, AS2-149, H08). */
+.attention-strip-active.ant-card {
+    border-left: 4px solid var(--as2-status-error-text);
+}
+.attention-link {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--as2-spacing-md);
+}
+
+/* Ficha del socio: punto de "cambios sin guardar" en la pestaña (AS2-149, H02). */
+.tab-dirty {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    margin-left: 6px;
+    border-radius: 50%;
+    background: var(--as2-status-warning-text);
+    vertical-align: middle;
+}
+
+/* Ficha del socio, pestaña Prueba: pasos numerados (AS2-149, H13). */
+.test-steps {
+    display: flex;
+    flex-direction: column;
+    gap: var(--as2-spacing-md);
+    margin: 0;
+    padding-left: var(--as2-spacing-xl);
+}
+.test-steps li > .ant-btn {
+    margin-right: var(--as2-spacing-md);
+/* Consola de demostración (HU-23, AS2-164). */
+.demo-banner {
+    position: sticky;
+    top: 0;
+    z-index: 1000;
+    padding: 6px 16px;
+    background: var(--as2-status-warning-bg);
+    color: var(--as2-status-warning-text);
+    border-bottom: 1px solid var(--as2-status-warning-border);
+    font-size: 13px;
+    text-align: center;
 }

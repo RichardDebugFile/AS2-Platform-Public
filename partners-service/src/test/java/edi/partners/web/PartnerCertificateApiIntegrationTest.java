@@ -89,6 +89,25 @@ class PartnerCertificateApiIntegrationTest {
     }
 
     @Test
+    void laVigilanciaDeAlertasRecibeLosCertificadosActivosHastaElPlazo() throws Exception {
+        String p = create("SOCIO-VIGILADO");
+        Instant now = Instant.now().truncatedTo(ChronoUnit.SECONDS);
+        String start = now.minus(1, ChronoUnit.DAYS).toString();
+        String pronto = id(upload(p, "ENCRYPTION", TestCertificates.cert("pronto").valid(start,
+                now.plus(10, ChronoUnit.DAYS).toString()).pem()).andExpect(status().isCreated()));
+        upload(p, "SIGNATURE", TestCertificates.cert("lejos").valid(start, now.plus(90, ChronoUnit.DAYS).toString()).pem())
+                .andExpect(status().isCreated());
+
+        mvc.perform(get("/internal/partners/certificates/expiring").param("days", "30"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.partner == 'SOCIO-VIGILADO')].id").value(contains(pronto)))
+                .andExpect(jsonPath("$[?(@.partner == 'SOCIO-VIGILADO')].usage").value(contains("ENCRYPTION")))
+                .andExpect(jsonPath("$[?(@.partner == 'SOCIO-VIGILADO')].fingerprint").isNotEmpty());
+        mvc.perform(get("/internal/partners/certificates/expiring").param("days", "0"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     void rotacionSinCorte_ambosActivos_elNuevoPreferente_yBitacora() throws Exception {
         String p = create("SOCIO-C1");
         String c1 = id(upload(p, "ENCRYPTION", TestCertificates.cert("c1").pem())

@@ -1,12 +1,16 @@
 import { DownloadOutlined, SearchOutlined } from "@ant-design/icons";
-import { App, Button, DatePicker, Descriptions, Empty, Form, Input, Select, Space, Table, Tag, Typography } from "antd";
+import { App, Button, DatePicker, Descriptions, Form, Input, Select, Space, Table, Tag, Typography } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
+import { useSearchParams } from "react-router-dom";
 import { useAuditStore, type AuditEvent } from "../../store/auditStore";
 import { formatDateTime } from "../../utils/dateTime";
 import { useSearchAsYouType } from "../../hooks/useSearchAsYouType";
 import { toFilters, type FilterForm } from "./auditFilters";
+import EmptyState from "../../components/EmptyState";
+import StatusIndicator from "../../components/StatusIndicator";
+import { tableStates } from "../../components/tableStates";
 
 /** Texto de un valor anterior o nuevo en la tabla de cambios. */
 function shown(v: unknown): string {
@@ -29,15 +33,27 @@ function download(text: string, filename: string) {
 /** Bitacora de auditoria: consulta con filtros y exportacion. Solo lectura para todos los roles. */
 export default function AuditPage() {
     const { t, i18n } = useTranslation("audit");
+    const { t: tc } = useTranslation("common");
     const { message } = App.useApp();
     const { events, loading, error, pagination, eventTypes, fetchEvents, fetchEventTypes, exportCsv } = useAuditStore();
     const [form] = Form.useForm<FilterForm>();
     const searchAsYouType = useSearchAsYouType(form);
 
+    // ?messageId= llega desde el detalle de un documento con error (AS2-149, H09).
+    const [params] = useSearchParams();
+    const initialMessageId = params.get("messageId") ?? undefined;
+
     useEffect(() => {
-        void fetchEvents({}, 0, 20);
+        if (initialMessageId) form.setFieldsValue({ messageId: initialMessageId });
+        void fetchEvents(initialMessageId ? { messageId: initialMessageId } : {}, 0, 20);
         void fetchEventTypes();
-    }, [fetchEvents, fetchEventTypes]);
+    }, [fetchEvents, fetchEventTypes, form, initialMessageId]);
+
+    const clearFilters = () => {
+        searchAsYouType.cancel();
+        form.resetFields();
+        void fetchEvents({}, 0, pagination.pageSize);
+    };
 
     const typeLabel = (type: string) => t(`types.${type}`, { defaultValue: type });
     const when = (iso: string) => formatDateTime(iso, i18n.language);
@@ -58,7 +74,7 @@ export default function AuditPage() {
         {
             title: t("columns.status"),
             dataIndex: "status",
-            render: (v: AuditEvent["status"]) => <Tag color={v === "SUCCESS" ? "green" : "red"}>{t(`status.${v}`)}</Tag>,
+            render: (v: AuditEvent["status"]) => <StatusIndicator level={v === "SUCCESS" ? "ok" : "error"} label={t(`status.${v}`)} />,
         },
         // Sin "ellipsis": con el ancho automatico de la tabla no recorta y empuja las demas columnas fuera
         // de la vista. El detalle se parte en varias lineas.
@@ -110,30 +126,34 @@ export default function AuditPage() {
                 }}
             >
                 <Form.Item name="partnerAs2Name">
-                    <Input allowClear placeholder={t("filters.partner")} style={{ width: 180 }} />
+                    <Input allowClear aria-label={t("filters.partner")} placeholder={t("filters.partner")} style={{ width: 180 }} />
                 </Form.Item>
                 <Form.Item name="eventType">
                     <Select
                         allowClear
                         showSearch
-                        placeholder={t("filters.eventType")}
-                        style={{ width: 220 }}
+                        aria-label={t("filters.eventType")}
+                        prefix={<span className="select-prefix-label">{t("filters.eventType")}</span>}
+                        placeholder={tc("filters.any")}
+                        style={{ width: 290 }}
                         options={eventTypes.map((v) => ({ value: v, label: typeLabel(v) }))}
                     />
                 </Form.Item>
                 <Form.Item name="status">
                     <Select
                         allowClear
-                        placeholder={t("filters.status")}
-                        style={{ width: 140 }}
+                        aria-label={t("filters.status")}
+                        prefix={<span className="select-prefix-label">{t("filters.status")}</span>}
+                        placeholder={tc("filters.any")}
+                        style={{ width: 200 }}
                         options={(["SUCCESS", "FAILURE"] as const).map((v) => ({ value: v, label: t(`status.${v}`) }))}
                     />
                 </Form.Item>
                 <Form.Item name="actor">
-                    <Input allowClear placeholder={t("filters.actor")} style={{ width: 150 }} />
+                    <Input allowClear aria-label={t("filters.actor")} placeholder={t("filters.actor")} style={{ width: 150 }} />
                 </Form.Item>
                 <Form.Item name="messageId">
-                    <Input allowClear placeholder={t("filters.messageId")} style={{ width: 220 }} />
+                    <Input allowClear aria-label={t("filters.messageId")} placeholder={t("filters.messageId")} style={{ width: 220 }} />
                 </Form.Item>
                 <Form.Item name="range">
                     <DatePicker.RangePicker allowEmpty={[true, true]} placeholder={[t("filters.from"), t("filters.to")]} />
@@ -142,13 +162,7 @@ export default function AuditPage() {
                     <Button type="primary" htmlType="submit" icon={<SearchOutlined />}>
                         {t("filters.search")}
                     </Button>
-                    <Button
-                        onClick={() => {
-                            searchAsYouType.cancel();
-                            form.resetFields();
-                            void fetchEvents({}, 0, pagination.pageSize);
-                        }}
-                    >
+                    <Button onClick={clearFilters}>
                         {t("filters.clear")}
                     </Button>
                     <Button icon={<DownloadOutlined />} onClick={() => void onExport()}>
@@ -161,8 +175,11 @@ export default function AuditPage() {
                 rowKey="id"
                 columns={columns}
                 dataSource={events}
-                loading={loading}
-                locale={{ emptyText: <Empty description={t("empty")} /> }}
+                {...tableStates(
+                    loading,
+                    events.length,
+                    <EmptyState message={t("empty")} actionLabel={t("filters.clear")} onAction={clearFilters} />,
+                )}
                 expandable={{ expandedRowRender: expanded }}
                 scroll={{ x: true }}
                 pagination={{

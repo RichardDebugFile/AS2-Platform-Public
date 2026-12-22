@@ -9,8 +9,10 @@ import type { DeniedState } from "../routes/RequireRole";
 import { dashboardApi, type DashboardFilter, type DashboardOverview, type PartnerTraffic } from "../service/dashboardApi";
 import { DIRECTIONS, type Direction } from "../service/documentsApi";
 import { useAuthStore } from "../store/authStore";
-import { color } from "../theme";
-import { formatDateTime } from "../utils/dateTime";
+import UnavailableState from "../components/UnavailableState";
+import { kpiValue, previousPeriod, sourcesUnavailable, variation, x12TypeLabel } from "./home/homeView";
+import AttentionStrip from "./home/AttentionStrip";
+import { useColors } from "../hooks/useColors";
 import OutcomeBar from "./home/OutcomeBar";
 import SystemStatusCard from "./home/SystemStatusCard";
 
@@ -42,12 +44,14 @@ function toApi(f: Filters): DashboardFilter {
 /** Inicio (HU-20, AS2-99): cifras del rango, resultado, trafico por dia y por socio, y salud del sistema. */
 export default function HomePage() {
     const { t, i18n } = useTranslation("common");
+    const color = useColors();
     const { t: td } = useTranslation("documents");
     const user = useAuthStore((s) => s.user);
     const roles = (user?.roles ?? []).map((r) => t(`roles.${r}`)).join(", ");
     const denied = (useLocation().state as DeniedState | null)?.denied;
     const [filters, setFilters] = useState<Filters>(() => ({ range: defaultRange() }));
     const [overview, setOverview] = useState<DashboardOverview | null>(null);
+    const [previous, setPrevious] = useState<DashboardOverview["documents"]>(null);
     const [error, setError] = useState<string | null>(null);
     const [loading, setLoading] = useState(true);
     const [revision, setRevision] = useState(0);
@@ -61,10 +65,14 @@ export default function HomePage() {
 
     useEffect(() => {
         let active = true;
-        void dashboardApi.overview(toApi(filters)).then(result => {
+        const current = toApi(filters);
+        // Mismo filtro en el periodo anterior de igual duración: referencia para cada cifra (H19).
+        const before = { ...current, ...previousPeriod(current.from!, current.to!) };
+        void Promise.all([dashboardApi.overview(current), dashboardApi.overview(before)]).then(([result, prev]) => {
             if (!active) return;
             setLoading(false);
             setOverview(result.ok ? result.data : null);
+            setPrevious(prev.ok ? prev.data.documents : null);
             setError(result.ok ? null : result.error.message);
         });
         return () => { active = false; };
@@ -83,7 +91,23 @@ export default function HomePage() {
         { title: t("home.byPartner.total"), dataIndex: "total", align: "right", render: (v: number) => <strong>{nf.format(v)}</strong> },
     ];
 
-    const empty = !loading && !data?.total;
+    const { docs: docsUnavailable, partners: partnersUnavailable } = sourcesUnavailable(loading, error, unavailable);
+    const retry = () => load(filters);
+    const kpi = (value: number | undefined) => kpiValue(docsUnavailable, value);
+    const empty = !loading && !docsUnavailable && !data?.total;
+    /** "+3 frente al periodo anterior"; en la tasa, en puntos. Sin dato anterior no se muestra. */
+    const change = (current: number | null | undefined, before: number | null | undefined, points = false) => {
+        const d = docsUnavailable ? null : variation(current, before);
+        if (d === null) return null;
+        const sign = d > 0 ? "+" : "";
+        const key = d === 0 ? "home.kpi.same" : points ? "home.kpi.changePoints" : "home.kpi.change";
+        return (
+            <Typography.Text type="secondary" style={{ fontSize: 12, display: "block" }} data-testid="kpi-change">
+                {t(key, { value: `${sign}${nf.format(d)}` })}
+            </Typography.Text>
+        );
+    };
+    const typeName = (code: string) => x12TypeLabel(code, t(`x12Types.${code}`, { defaultValue: "" }));
 
     return (
         <Space direction="vertical" size="middle" style={{ width: "100%" }}>
@@ -96,6 +120,13 @@ export default function HomePage() {
                     {t("home.intro")} {t("home.role", { roles })}
                 </Typography.Text>
             </div>
+
+            <AttentionStrip
+                overview={overview}
+                loading={loading}
+                docsUnavailable={docsUnavailable}
+                partnersUnavailable={partnersUnavailable}
+            />
 
             <Card size="small">
                 <Space wrap size="middle" align="end">
@@ -161,36 +192,39 @@ export default function HomePage() {
                     <Card size="small" className="kpi-card">
                         <Statistic
                             title={t("home.kpi.total")}
-                            value={data?.total ?? "-"}
+                            value={kpi(data?.total)}
                             loading={loading && !data}
                             formatter={(v) => typeof v === "number" ? nf.format(v) : v}
                             prefix={<FileTextOutlined style={{ color: color.primary }} />}
                         />
                         <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                            {t("home.kpi.detail", { inProgress: data?.inProgress ?? 0, duplicates: data?.duplicates ?? 0 })}
+                            {docsUnavailable ? "" : t("home.kpi.detail", { inProgress: data?.inProgress ?? 0, duplicates: data?.duplicates ?? 0 })}
                         </Typography.Text>
+                        {change(data?.total, previous?.total)}
                     </Card>
                 </Col>
                 <Col xs={12} lg={6}>
                     <Card size="small" className="kpi-card">
                         <Statistic
                             title={t("home.kpi.ok")}
-                            value={data?.ok ?? "-"}
+                            value={kpi(data?.ok)}
                             loading={loading && !data}
                             formatter={(v) => typeof v === "number" ? nf.format(v) : v}
                             prefix={<CheckCircleOutlined style={{ color: color.success }} />}
                         />
+                        {change(data?.ok, previous?.ok)}
                     </Card>
                 </Col>
                 <Col xs={12} lg={6}>
                     <Card size="small" className="kpi-card">
                         <Statistic
                             title={t("home.kpi.failed")}
-                            value={data?.failed ?? "-"}
+                            value={kpi(data?.failed)}
                             loading={loading && !data}
                             formatter={(v) => typeof v === "number" ? nf.format(v) : v}
                             prefix={<CloseCircleOutlined style={{ color: color.error }} />}
                         />
+                        {change(data?.failed, previous?.failed)}
                     </Card>
                 </Col>
                 <Col xs={12} lg={6}>
@@ -206,6 +240,7 @@ export default function HomePage() {
                         <Typography.Text type="secondary" style={{ fontSize: 12 }}>
                             {data?.successRate == null ? t("home.kpi.noRate") : t("home.kpi.rateHint")}
                         </Typography.Text>
+                        {change(data?.successRate, previous?.successRate, true)}
                     </Card>
                 </Col>
             </Row>
@@ -213,7 +248,9 @@ export default function HomePage() {
             <Row gutter={[12, 12]}>
                 <Col xs={24} xl={16}>
                     <Card size="small" title={t("home.byDay.title")}>
-                        {empty ? <Empty description={t("home.empty")} /> : (
+                        {docsUnavailable && <UnavailableState detail={error ?? undefined} onRetry={retry} />}
+                        {!docsUnavailable && empty && <Empty description={t("home.empty")} />}
+                        {!docsUnavailable && !empty && (
                             <Suspense fallback={<div className="chart-box" />}>
                                 <TrafficByDayChart days={data?.byDay ?? []} />
                             </Suspense>
@@ -222,34 +259,25 @@ export default function HomePage() {
                 </Col>
                 <Col xs={24} xl={8}>
                     <Card size="small" title={t("home.outcome.title")}>
-                        {data && !empty ? <OutcomeBar data={data} /> : <Empty description={t("home.empty")} />}
+                        {docsUnavailable && <UnavailableState onRetry={retry} />}
+                        {!docsUnavailable && (data && !empty ? <OutcomeBar data={data} /> : <Empty description={t("home.empty")} />)}
                     </Card>
                 </Col>
             </Row>
 
             <Row gutter={[12, 12]}>
-                <Col xs={24} xl={12}>
-                    <Card size="small" title={t("home.report.title")}>
-                        <Typography.Text>{t("home.report.results", {
-                            inbound: data ? (data.byDirection.INBOUND ?? 0) : "-",
-                            outbound: data ? (data.byDirection.OUTBOUND ?? 0) : "-",
-                            rate: data?.mdnRate == null ? t("home.report.noRate") : `${nf.format(data.mdnRate)} %`,
-                        })}</Typography.Text>
-                        <List size="small" dataSource={Object.entries(data?.byType ?? {})}
-                            renderItem={([type, count]) => <List.Item>{type} · {nf.format(count)}</List.Item>} />
-                    </Card>
-                </Col>
-                <Col xs={24} xl={12}>
-                    <Card size="small" title={t("home.expiring.title")}>
-                        <List size="small" dataSource={overview?.directory?.expiring ?? []}
-                            locale={{ emptyText: t(unavailable.includes("partners") ? "home.expiring.unavailable" : "home.expiring.empty") }}
-                            renderItem={certificate => <List.Item>{t("home.expiring.item", certificate)}</List.Item>} />
-                    </Card>
-                </Col>
                 <Col xs={24}>
-                    <Card size="small" title={t("home.report.errors")}>
-                        <List size="small" rowKey="id" dataSource={data?.recentErrors ?? []}
-                            renderItem={item => <List.Item>{item.partner} · {item.type} · {td(`repository.status.${item.status}`)} · {formatDateTime(item.createdAt, i18n.language)}</List.Item>} />
+                    <Card size="small" title={t("home.report.title")}>
+                        {!docsUnavailable && (
+                            <Typography.Text>{t("home.report.results", {
+                                inbound: data ? (data.byDirection.INBOUND ?? 0) : "-",
+                                outbound: data ? (data.byDirection.OUTBOUND ?? 0) : "-",
+                                rate: data?.mdnRate == null ? t("home.report.noRate") : `${nf.format(data.mdnRate)} %`,
+                            })}</Typography.Text>
+                        )}
+                        <List size="small" dataSource={Object.entries(data?.byType ?? {})}
+                            locale={{ emptyText: docsUnavailable ? <UnavailableState /> : t("home.empty") }}
+                            renderItem={([type, count]) => <List.Item>{typeName(type)} · {nf.format(count)}</List.Item>} />
                     </Card>
                 </Col>
             </Row>
@@ -264,7 +292,7 @@ export default function HomePage() {
                             dataSource={data?.byPartner ?? []}
                             loading={loading}
                             pagination={{ pageSize: 8, hideOnSinglePage: true }}
-                            locale={{ emptyText: <Empty description={t("home.empty")} /> }}
+                            locale={{ emptyText: docsUnavailable ? <UnavailableState /> : <Empty description={t("home.empty")} /> }}
                             scroll={{ x: true }}
                         />
                     </Card>

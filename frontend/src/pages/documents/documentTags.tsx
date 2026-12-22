@@ -1,15 +1,20 @@
 import { Tag } from "antd";
 import { useTranslation } from "react-i18next";
-import { FAILED_STATUSES, type Direction, type DocumentStatus } from "../../service/documentsApi";
+import StatusIndicator from "../../components/StatusIndicator";
+import { documentStatusLevel } from "../../components/status";
+import type { Direction, DocumentStatus } from "../../service/documentsApi";
 
-/** Estado de un documento: rojo si indica un problema, azul si espera algo, verde si termino bien. */
+/** Estado de un documento con el indicador único: texto del operador y el código técnico en el tooltip. */
 export function StatusTag({ status }: Readonly<{ status: DocumentStatus }>) {
     const { t } = useTranslation("documents");
-    let color = "green";
-    if (FAILED_STATUSES.has(status)) color = "red";
-    else if (status === "MDN_PENDING" || status === "CREATED") color = "blue";
-    else if (status === "DUPLICATE") color = "default";
-    return <Tag color={color}>{t(`repository.status.${status}`, { defaultValue: status })}</Tag>;
+    return (
+        <StatusIndicator
+            level={documentStatusLevel(status)}
+            label={t(`repository.status.${status}`, { defaultValue: status })}
+            hint={t(`repository.statusHint.${status}`, { defaultValue: "" }) || undefined}
+            code={status}
+        />
+    );
 }
 
 export function DirectionTag({ direction }: Readonly<{ direction: Direction }>) {

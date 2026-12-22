@@ -93,6 +93,68 @@ function renderHome() {
     );
 }
 
+describe("inicio: requiere atencion y variacion (AS2-149)", () => {
+    it("los documentos con error van primero y cada uno abre su detalle", async () => {
+        dashboardBody = {
+            ...dashboard,
+            recentErrors: [
+                { id: "d-1", partner: "SOCIO-A", type: "850", status: "SEND_FAILED", createdAt: "2026-11-10T14:00:00Z" },
+                { id: "d-2", partner: "SOCIO-B", type: "810", status: "MDN_FAILED", createdAt: "2026-11-10T13:00:00Z" },
+            ],
+        };
+        directory = {
+            partners: ["SOCIO-A"],
+            expiring: [{ partner: "SOCIO-A", usage: "SIGNING", validTo: "2026-11-20", daysRemaining: 10 }],
+        };
+        renderHome();
+
+        const strip = (await screen.findByText("Requiere atención (3)")).closest(".attention-strip") as HTMLElement;
+        const link = within(strip).getByText(/SOCIO-A · 850/).closest("a")!;
+        expect(link).toHaveAttribute("href", "/documents?doc=d-1");
+        expect(within(strip).getByText("Envío fallido")).toBeInTheDocument();
+        expect(within(strip).getByText("Por caducar")).toBeInTheDocument();
+        expect(within(strip).getByText(/quedan 10 días/)).toBeInTheDocument();
+        expect(screen.queryByText("Errores recientes")).not.toBeInTheDocument();
+    });
+
+    it("sin pendientes lo dice en la franja", async () => {
+        renderHome();
+        expect(await screen.findByText("Nada requiere atención en el rango elegido.")).toBeInTheDocument();
+    });
+
+    it("con mas errores que los listados enlaza a Documentos", async () => {
+        dashboardBody = {
+            ...dashboard,
+            failed: 9,
+            recentErrors: [{ id: "d-1", partner: "SOCIO-A", type: "850", status: "SEND_FAILED", createdAt: "2026-11-10T14:00:00Z" }],
+        };
+        renderHome();
+        expect(await screen.findByText("Ver los 9 documentos con error en Documentos")).toHaveAttribute("href", "/documents");
+    });
+
+    it("cada cifra se compara con el periodo anterior de igual duracion", async () => {
+        fetchMock.mockImplementation(async (url: string) => {
+            const path = String(url).replace("https://as2.example.com/api", "");
+            const from = dayjs().subtract(DEFAULT_DAYS - 1, "day").format("YYYY-MM-DD");
+            if (path.startsWith(`/dashboard?from=${from}`)) return json(200, { documents: dashboard, directory, unavailable });
+            if (path.startsWith("/dashboard?")) {
+                return json(200, { documents: { ...dashboard, total: 10, ok: 8, failed: 0, successRate: 77.5 }, directory, unavailable });
+            }
+            if (path === "/system/status") return json(200, status);
+            return json(404);
+        });
+        renderHome();
+
+        // Documentos 12 frente a 10 y con error 2 frente a 0.
+        expect(await screen.findAllByText("+2 frente al periodo anterior")).toHaveLength(2);
+        expect(screen.getByText("Igual que en el periodo anterior")).toBeInTheDocument();
+        expect(screen.getByText("+2,5 puntos frente al periodo anterior")).toBeInTheDocument();
+        const prevFrom = dayjs().subtract(2 * DEFAULT_DAYS - 1, "day").format("YYYY-MM-DD");
+        const prevTo = dayjs().subtract(DEFAULT_DAYS, "day").format("YYYY-MM-DD");
+        expect(paths()).toContain(`/dashboard?from=${prevFrom}&to=${prevTo}`);
+    });
+});
+
 describe("inicio (tablero)", () => {
     it("los filtros vacios no viajan", () => {
         expect(dashboardParams({ from: "2026-11-01", to: "2026-11-07", partner: " ", direction: undefined })).toBe(
@@ -175,10 +237,38 @@ describe("inicio (tablero)", () => {
     it("muestra el certificado por caducar y prepara el CSV con el socio seleccionado", async () => {
         directory.expiring = [{ partner: "SOCIO-A", usage: "SIGNATURE", daysRemaining: 20 }];
         renderHome();
-        expect(await screen.findByText("SOCIO-A · SIGNATURE · quedan 20 días")).toBeInTheDocument();
+        expect(await screen.findByText("SOCIO-A · Firma · quedan 20 días")).toBeInTheDocument();
         fireEvent.mouseDown(screen.getByRole("combobox", { name: "Socio" }));
         fireEvent.click(await screen.findByTitle("SOCIO-A"));
         const download = screen.getByRole("link", { name: "Descargar CSV" });
         expect(download.getAttribute("href")).toMatch(/\/documents\/report\.csv\?from=.+&to=.+&partner=SOCIO-A$/);
+    });
+
+    it("si la consulta falla muestra 'no se pudo consultar', no 'no hay datos' (AS2-147)", async () => {
+        fetchMock.mockImplementation(async (url: string) => {
+            const path = String(url).replace("https://as2.example.com/api", "");
+            if (path.startsWith("/dashboard?")) return json(503, { message: "Servicio no disponible" });
+            if (path === "/system/status") return json(200, status);
+            return json(404);
+        });
+        renderHome();
+
+        expect(await screen.findByText(/Servicio no disponible/)).toBeInTheDocument();
+        expect(screen.getAllByText("No se pudo consultar").length).toBeGreaterThanOrEqual(4);
+        expect(screen.queryByText("No hay documentos en el rango elegido.")).not.toBeInTheDocument();
+        expect(screen.queryByText("No hay certificados próximos a caducar")).not.toBeInTheDocument();
+        expect(screen.queryByText(/En curso: 0/)).not.toBeInTheDocument();
+
+        // Cada carga pide el rango y el periodo anterior: reintentar suma otras dos consultas.
+        const before = paths().filter((p) => p.startsWith("/dashboard?")).length;
+        fireEvent.click(screen.getAllByRole("button", { name: /Reintentar/ })[0]);
+        await waitFor(() => expect(paths().filter((p) => p.startsWith("/dashboard?")).length).toBe(before + 2));
+    });
+
+    it("el reporte nombra cada tipo de documento", async () => {
+        dashboardBody = { ...dashboard, byType: { "850": 3, "999": 1 } };
+        renderHome();
+        expect(await screen.findByText("850 · Orden de compra · 3")).toBeInTheDocument();
+        expect(screen.getByText("999 · 1")).toBeInTheDocument();
     });
 });

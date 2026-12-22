@@ -35,7 +35,12 @@ public class AdminSeeder implements ApplicationRunner {
             PasswordService passwords,
             @Value("${seed.admin.username}") String username,
             @Value("${seed.admin.password}") String password,
-            @Value("${seed.admin.email}") String email) {
+            @Value("${seed.admin.email}") String email,
+            @Value("${app.require-secrets:false}") boolean required) {
+        // Fuera de desarrollo no se acepta la contrasena de ejemplo del repositorio (HU-23, AS2-163).
+        if (required && (password == null || password.isBlank() || DEFAULT_PASSWORD.equals(password))) {
+            throw new IllegalStateException("ADMIN_PASSWORD es obligatoria y no puede ser la de ejemplo");
+        }
         this.users = users;
         this.passwords = passwords;
         this.username = username;

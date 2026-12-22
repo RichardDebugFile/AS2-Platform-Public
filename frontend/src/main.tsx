@@ -13,12 +13,22 @@ import "@fontsource/roboto-mono/400.css";
 import "./i18n";
 import "./index.css";
 
-createRoot(document.getElementById("root")!).render(
-    <StrictMode>
-        <BrowserRouter>
-            <AppProviders>
-                <App />
-            </AppProviders>
-        </BrowserRouter>
-    </StrictMode>,
-);
+async function start() {
+    // Consola de demostración (npm run build:demo): datos ficticios en el navegador, sin backend. El
+    // módulo solo se descarga en esa compilación (HU-23, AS2-164).
+    if (import.meta.env.MODE === "demo") {
+        const { installDemo } = await import("./demo/installDemo");
+        installDemo();
+    }
+    createRoot(document.getElementById("root")!).render(
+        <StrictMode>
+            <BrowserRouter>
+                <AppProviders>
+                    <App />
+                </AppProviders>
+            </BrowserRouter>
+        </StrictMode>,
+    );
+}
+
+void start();

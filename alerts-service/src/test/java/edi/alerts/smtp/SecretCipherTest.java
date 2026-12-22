@@ -46,4 +46,12 @@ class SecretCipherTest {
                 new IllegalStateException("Couldn't connect to host", new java.net.ConnectException("Connection refused")));
         assertThat(SmtpConfigService.cause(e)).isEqualTo("Connection refused");
     }
+
+    @Test
+    void conClavesObligatorias_sinClave_noArranca() {
+        assertThatThrownBy(() -> new SecretCipher(null, true))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("ALERTS_SECRET_KEY es obligatoria");
+        assertThat(new SecretCipher(KEY_A, true).decrypt(new SecretCipher(KEY_A).encrypt("z"))).isEqualTo("z");
+    }
 }

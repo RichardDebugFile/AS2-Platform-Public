@@ -141,9 +141,10 @@ describe("repositorio de documentos", () => {
         renderAs(AUDITOR);
         fireEvent.click(await screen.findByText("SOCIO-A"));
         const drawer = await screen.findByRole("dialog");
-        const open = within(drawer).getByRole("button", { name: "Abrir en el visor" });
-        await waitFor(() => expect(open).toBeEnabled());
-
+        // Descargar y abrir en el visor están en "Más acciones" (AS2-149, H18).
+        fireEvent.click(within(drawer).getByRole("button", { name: /Más acciones/ }));
+        const open = await screen.findByRole("menuitem", { name: "Abrir en el visor" });
+        await waitFor(() => expect(open).not.toHaveAttribute("aria-disabled", "true"));
         fireEvent.click(open);
 
         await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
@@ -157,7 +158,9 @@ describe("repositorio de documentos", () => {
         const drawer = await screen.findByRole("dialog");
         expect(within(drawer).getByText("Documento 850 · SOCIO-A")).toBeInTheDocument();
         expect(within(drawer).getByText("<m1@example.com>")).toBeInTheDocument();
-        expect(within(drawer).queryByRole("button", { name: "Eliminar" })).not.toBeInTheDocument();
+        fireEvent.click(within(drawer).getByRole("button", { name: /Más acciones/ }));
+        expect(await screen.findByRole("menuitem", { name: "Descargar" })).toBeInTheDocument();
+        expect(screen.queryByRole("menuitem", { name: "Eliminar" })).not.toBeInTheDocument();
         // La lista y el detalle muestran la fecha con el mismo formato, con el mes en letras.
         const fecha = formatDateTime(doc.createdAt, i18n.language);
         expect(fecha).toMatch(/nov/);
@@ -177,12 +180,41 @@ describe("repositorio de documentos", () => {
         renderAs(ADMIN);
         fireEvent.click(await screen.findByText("SOCIO-A"));
         const drawer = await screen.findByRole("dialog");
-        fireEvent.click(within(drawer).getByRole("button", { name: "Eliminar" }));
-        fireEvent.click(await screen.findByRole("button", { name: /OK|Aceptar/ }));
+        fireEvent.click(within(drawer).getByRole("button", { name: /Más acciones/ }));
+        fireEvent.click(await screen.findByRole("menuitem", { name: "Eliminar" }));
+        const confirm = (await screen.findByText(/¿Eliminar el documento/)).closest(".ant-modal") as HTMLElement;
+        fireEvent.click(within(confirm).getByRole("button", { name: "Eliminar" }));
 
         await waitFor(() =>
             expect(calls().some((c) => c.url === `/documents/${doc.id}` && c.method === "DELETE")).toBe(true),
         );
+    });
+
+    it("descarga desde Más acciones y cancelar el borrado no borra", async () => {
+        const original = { create: URL.createObjectURL, revoke: URL.revokeObjectURL };
+        const createObjectURL = vi.fn(() => "blob:documento");
+        URL.createObjectURL = createObjectURL;
+        URL.revokeObjectURL = vi.fn();
+        const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+        renderAs(ADMIN);
+        fireEvent.click(await screen.findByText("SOCIO-A"));
+        const drawer = await screen.findByRole("dialog");
+        fireEvent.click(within(drawer).getByRole("button", { name: /Más acciones/ }));
+        const item = await screen.findByRole("menuitem", { name: "Descargar" });
+        await waitFor(() => expect(item).not.toHaveAttribute("aria-disabled", "true"));
+        fireEvent.click(item);
+        expect(createObjectURL).toHaveBeenCalled();
+        expect(click).toHaveBeenCalled();
+
+        fireEvent.click(within(drawer).getByRole("button", { name: /Más acciones/ }));
+        fireEvent.click(await screen.findByRole("menuitem", { name: "Eliminar" }));
+        const confirm = (await screen.findByText(/¿Eliminar el documento/)).closest(".ant-modal") as HTMLElement;
+        fireEvent.click(within(confirm).getByRole("button", { name: "Cancelar" }));
+        await waitFor(() => expect(screen.queryByText(/¿Eliminar el documento/)).not.toBeVisible());
+        expect(calls().some((c) => c.method === "DELETE")).toBe(false);
+        click.mockRestore();
+        URL.createObjectURL = original.create;
+        URL.revokeObjectURL = original.revoke;
     });
 
     it("un operador guarda en el repositorio el documento que genero, como saliente", async () => {
@@ -209,5 +241,30 @@ describe("repositorio de documentos", () => {
         expect(ingest.body).toBe(SAMPLE_850);
         expect(ingest.headers["Message-ID"]).toBe("<prueba-1@example.com>");
         expect(ingest.headers["Content-Type"]).toContain("text/plain");
+    });
+
+    it("estados con el indicador único: nivel según el tablero y el código en el tooltip (AS2-147)", async () => {
+        renderAs(AUDITOR);
+        const received = await screen.findByText("Recibido");
+        // Recibido cuenta como "en curso" en el tablero del backend: aquí tampoco es verde.
+        expect(received.closest(".status-indicator")).toHaveClass("status-progress");
+        expect(screen.getByText("Copia pendiente").closest(".status-indicator")).toHaveClass("status-warning");
+        fireEvent.mouseEnter(received.closest(".status-indicator")!);
+        expect(await screen.findByText("RECEIVED")).toBeInTheDocument();
+    });
+
+    it("si la búsqueda falla, la tabla dice 'no se pudo consultar' y las cifras no inventan ceros", async () => {
+        fetchMock.mockImplementation(async (url: string) => {
+            const path = String(url).replace("https://as2.example.com/api", "");
+            if (path.startsWith("/documents/search") || path === "/documents/stats") return json(503, { message: "Servicio no disponible" });
+            if (path.startsWith("/partners")) return json(200, []);
+            return json(404);
+        });
+        renderAs(AUDITOR);
+
+        expect(await screen.findByTestId("unavailable-state")).toBeInTheDocument();
+        expect(screen.getAllByText("Servicio no disponible").length).toBeGreaterThanOrEqual(1);
+        expect(screen.queryByText("No hay documentos para estos filtros")).not.toBeInTheDocument();
+        expect(screen.getAllByText("—").length).toBeGreaterThanOrEqual(4);
     });
 });

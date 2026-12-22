@@ -1,9 +1,10 @@
 import { PlusOutlined, SearchOutlined } from "@ant-design/icons";
-import { Button, Card, Col, DatePicker, Empty, Form, Input, Row, Select, Space, Statistic, Table, Tag, Typography } from "antd";
+import { Alert, Button, Card, Col, DatePicker, Form, Input, Row, Select, Space, Statistic, Table, Tag, Typography } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import type { Dayjs } from "dayjs";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useSearchParams } from "react-router-dom";
 import {
     DIRECTIONS,
     DOCUMENT_STATUSES,
@@ -23,6 +24,11 @@ import { formatDateTime } from "../../utils/dateTime";
 import DocumentDrawer from "./DocumentDrawer";
 import { DirectionTag, StatusTag } from "./documentTags";
 import IngestModal from "./IngestModal";
+import StatusIndicator from "../../components/StatusIndicator";
+import UnavailableState from "../../components/UnavailableState";
+import EmptyState from "../../components/EmptyState";
+import { tableStates } from "../../components/tableStates";
+import { copyNeedsAttention } from "../../components/status";
 
 interface Props {
     canEdit: boolean;
@@ -74,6 +80,7 @@ function sum(values: Record<string, number> | undefined, keep: (k: string) => bo
 /** Repositorio de documentos (HU-14): estadisticas, busqueda con filtros, detalle y registro manual. */
 export default function RepositoryPanel({ canEdit, canDelete, onOpenInViewer, pending, onPendingHandled }: Readonly<Props>) {
     const { t, i18n } = useTranslation("documents");
+    const { t: tc } = useTranslation("common");
     const [form] = Form.useForm<FilterForm>();
     const searchAsYouType = useSearchAsYouType(form);
     const [filter, setFilter] = useState<DocumentFilter>({});
@@ -87,8 +94,10 @@ export default function RepositoryPanel({ canEdit, canDelete, onOpenInViewer, pe
 
     const apply = useCallback((r: Fetched) => {
         setLoading(false);
-        if (r.stats) setStats(r.stats);
+        setStats(r.stats);
         if (!r.page.ok) {
+            // Sin filas viejas: la tabla muestra "no se pudo consultar" en vez de datos que ya no son ciertos.
+            setRows([]);
             setError(r.page.error.message);
             return;
         }
@@ -106,7 +115,42 @@ export default function RepositoryPanel({ canEdit, canDelete, onOpenInViewer, pe
         void fetchPage({}, 1, 20).then(apply);
     }, [apply]);
 
+    // ?doc= abre el detalle de un documento, p. ej. desde "Requiere atención" en Inicio (AS2-149, H08).
+    const [params] = useSearchParams();
+    const linked = params.get("doc");
+    useEffect(() => {
+        if (!linked) return;
+        void documentsApi.get(linked).then((res) => {
+            if (res.ok) setSelected(res.data);
+        });
+    }, [linked]);
+
     const reload = () => load(filter, page.current, page.pageSize);
+
+    const clearFilters = () => {
+        searchAsYouType.cancel();
+        form.resetFields();
+        setFilter({});
+        load({}, 1, page.pageSize);
+    };
+
+    // Sin documentos: con filtros se ofrece quitarlos; sin filtros, registrar el primero (AS2-148).
+    const filtered = Object.values(filter).some((v) => v !== undefined && v !== null && v !== "");
+    let emptyState = <EmptyState message={t("repository.emptyNone")} />;
+    if (filtered) {
+        emptyState = (
+            <EmptyState message={t("repository.empty")} actionLabel={t("repository.filters.clear")} onAction={clearFilters} />
+        );
+    } else if (canEdit) {
+        emptyState = (
+            <EmptyState
+                message={t("repository.emptyNone")}
+                actionLabel={t("repository.upload.open")}
+                actionIcon={<PlusOutlined />}
+                onAction={() => setUploading(true)}
+            />
+        );
+    }
     const when = (iso: string) => formatDateTime(iso, i18n.language);
 
     const columns: ColumnsType<EdiDocument> = [
@@ -119,8 +163,13 @@ export default function RepositoryPanel({ canEdit, canDelete, onOpenInViewer, pe
         {
             title: t("repository.columns.copy"),
             dataIndex: "partnerCopyStatus",
-            render: (v: EdiDocument["partnerCopyStatus"]) =>
-                v ? <Tag color={v === "COPIED" ? "green" : "orange"}>{t(`repository.copy.${v}`)}</Tag> : "—",
+            render: (v: EdiDocument["partnerCopyStatus"]) => {
+                if (!v) return "—";
+                const label = t(`repository.copy.${v}`);
+                return copyNeedsAttention(v)
+                    ? <StatusIndicator level="warning" label={label} />
+                    : <Typography.Text type="secondary" className="nowrap">{label}</Typography.Text>;
+            },
         },
         { title: t("repository.columns.size"), dataIndex: "sizeBytes", align: "right", render: (v: number) => `${v} B` },
     ];
@@ -134,14 +183,14 @@ export default function RepositoryPanel({ canEdit, canDelete, onOpenInViewer, pe
             <Row gutter={[12, 12]}>
                 <Col xs={12} md={6}>
                     <Card size="small">
-                        <Statistic title={t("repository.stats.total")} value={stats?.total ?? 0} />
+                        <Statistic title={t("repository.stats.total")} value={stats ? stats.total : "—"} />
                     </Card>
                 </Col>
                 <Col xs={12} md={6}>
                     <Card size="small">
                         <Statistic
                             title={t("repository.stats.lastDays")}
-                            value={(stats?.lastDays ?? []).reduce((acc, d) => acc + d.count, 0)}
+                            value={stats ? stats.lastDays.reduce((acc, d) => acc + d.count, 0) : "—"}
                         />
                     </Card>
                 </Col>
@@ -149,7 +198,7 @@ export default function RepositoryPanel({ canEdit, canDelete, onOpenInViewer, pe
                     <Card size="small">
                         <Statistic
                             title={t("repository.stats.failed")}
-                            value={sum(stats?.byStatus, (k) => FAILED_STATUSES.has(k as DocumentStatus))}
+                            value={stats ? sum(stats.byStatus, (k) => FAILED_STATUSES.has(k as DocumentStatus)) : "—"}
                         />
                     </Card>
                 </Col>
@@ -157,7 +206,7 @@ export default function RepositoryPanel({ canEdit, canDelete, onOpenInViewer, pe
                     <Card size="small">
                         <Statistic
                             title={t("repository.stats.inOut")}
-                            value={`${stats?.byDirection.INBOUND ?? 0} / ${stats?.byDirection.OUTBOUND ?? 0}`}
+                            value={stats ? `${stats.byDirection.INBOUND ?? 0} / ${stats.byDirection.OUTBOUND ?? 0}` : "—"}
                         />
                     </Card>
                 </Col>
@@ -176,43 +225,51 @@ export default function RepositoryPanel({ canEdit, canDelete, onOpenInViewer, pe
                 }}
             >
                 <Form.Item name="partner">
-                    <Input allowClear placeholder={t("repository.filters.partner")} style={{ width: 160 }} />
+                    <Input allowClear aria-label={t("repository.filters.partner")} placeholder={t("repository.filters.partner")} style={{ width: 160 }} />
                 </Form.Item>
                 <Form.Item name="direction">
                     <Select
                         allowClear
-                        placeholder={t("repository.filters.direction")}
-                        style={{ width: 140 }}
+                        aria-label={t("repository.filters.direction")}
+                        prefix={<span className="select-prefix-label">{t("repository.filters.direction")}</span>}
+                        placeholder={tc("filters.any")}
+                        style={{ width: 200 }}
                         options={DIRECTIONS.map((d) => ({ value: d, label: t(`repository.direction.${d}`) }))}
                     />
                 </Form.Item>
                 <Form.Item name="type">
                     <Select
                         allowClear
-                        placeholder={t("repository.filters.type")}
-                        style={{ width: 110 }}
+                        aria-label={t("repository.filters.type")}
+                        prefix={<span className="select-prefix-label">{t("repository.filters.type")}</span>}
+                        placeholder={tc("filters.any")}
+                        style={{ width: 160 }}
                         options={X12_TYPES.map((v) => ({ value: v, label: v }))}
                     />
                 </Form.Item>
                 <Form.Item name="status">
                     <Select
                         allowClear
-                        placeholder={t("repository.filters.status")}
-                        style={{ width: 170 }}
+                        aria-label={t("repository.filters.status")}
+                        prefix={<span className="select-prefix-label">{t("repository.filters.status")}</span>}
+                        placeholder={tc("filters.any")}
+                        style={{ width: 230 }}
                         options={DOCUMENT_STATUSES.map((s) => ({ value: s, label: t(`repository.status.${s}`) }))}
                     />
                 </Form.Item>
                 <Form.Item name="mdn">
-                    <Select allowClear placeholder={t("mdn.filter")} style={{ width: 160 }}
+                    <Select allowClear aria-label={t("mdn.filter")}
+                        prefix={<span className="select-prefix-label">{t("mdn.filter")}</span>}
+                        placeholder={tc("filters.any")} style={{ width: 240 }}
                         options={["MISSING", "ERROR", "PRESENT"].map((value) => ({
                             value, label: t(`mdn.filters.${value}`),
                         }))} />
                 </Form.Item>
                 <Form.Item name="messageId">
-                    <Input allowClear placeholder={t("repository.filters.messageId")} style={{ width: 200 }} />
+                    <Input allowClear aria-label={t("repository.filters.messageId")} placeholder={t("repository.filters.messageId")} style={{ width: 200 }} />
                 </Form.Item>
                 <Form.Item name="isa">
-                    <Input allowClear placeholder={t("repository.filters.isa")} style={{ width: 130 }} />
+                    <Input allowClear aria-label={t("repository.filters.isa")} placeholder={t("repository.filters.isa")} style={{ width: 130 }} />
                 </Form.Item>
                 <Form.Item name="range">
                     <DatePicker.RangePicker
@@ -224,14 +281,7 @@ export default function RepositoryPanel({ canEdit, canDelete, onOpenInViewer, pe
                     <Button type="primary" htmlType="submit" icon={<SearchOutlined />}>
                         {t("repository.filters.search")}
                     </Button>
-                    <Button
-                        onClick={() => {
-                            searchAsYouType.cancel();
-                            form.resetFields();
-                            setFilter({});
-                            load({}, 1, page.pageSize);
-                        }}
-                    >
+                    <Button onClick={clearFilters}>
                         {t("repository.filters.clear")}
                     </Button>
                     {canEdit && (
@@ -242,14 +292,13 @@ export default function RepositoryPanel({ canEdit, canDelete, onOpenInViewer, pe
                 </Space>
             </Form>
 
-            {error && <Typography.Text type="danger">{error}</Typography.Text>}
+            {error && <Alert type="error" showIcon message={error} />}
             <Table<EdiDocument>
                 rowKey="id"
                 columns={columns}
                 dataSource={rows}
-                loading={loading}
                 scroll={{ x: true }}
-                locale={{ emptyText: <Empty description={t("repository.empty")} /> }}
+                {...tableStates(loading, rows.length, error ? <UnavailableState detail={error} onRetry={reload} /> : emptyState)}
                 onRow={(r) => ({ onClick: () => setSelected(r), style: { cursor: "pointer" } })}
                 pagination={{
                     current: page.current,

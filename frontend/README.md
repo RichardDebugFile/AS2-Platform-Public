@@ -73,4 +73,15 @@ npm run lint
 npm test               # Vitest + Testing Library
 npm run test:coverage  # cobertura (frontend/coverage/lcov.info, la usa SonarQube)
 npm run build
+npm run build:demo     # consola de demostración sin backend en dist-demo/
 ```
+
+## Consola de demostración
+
+`npm run build:demo` compila la consola con datos ficticios (socios, documentos, bitácora, usuarios) que
+se responden en el propio navegador: ninguna petición sale a la red y se entra con cualquier usuario y
+contraseña. Sirve para presentar la plataforma sin backend ni datos reales; los cambios duran hasta
+recargar. Se prueba con `npx vite preview --outDir dist-demo` y se publica como cualquier sitio estático
+que devuelva `index.html` en las rutas de la consola. Es distinta del perfil `demo` de Docker, que usa
+OpenAS2 y Mailpit reales. Los datos están en `src/demo/` (nombres inventados, `example.com` y
+`192.0.2.x`).

@@ -46,7 +46,12 @@ ADMIN_PASSWORD=$admin_password
 ADMIN_EMAIL=admin@example.com
 ENV
     rm -rf "$tmp"
-    echo ".env creado. Usuario inicial: admin / $admin_password (cambiela tras el primer ingreso)."
+    # La contrasena solo se muestra en una terminal: en un pipeline o redirigida quedaria en los logs.
+    if [ -t 1 ]; then
+        echo ".env creado. Usuario inicial: admin / $admin_password (cambiela tras el primer ingreso)."
+    else
+        echo ".env creado. Usuario inicial: admin; la contrasena esta en ADMIN_PASSWORD de deploy/docker/.env."
+    fi
 else
     echo ".env ya existe: se conserva."
 fi
@@ -55,6 +60,9 @@ fi
 grep -q '^PARTNERS_SECRET_KEY=' .env || echo "PARTNERS_SECRET_KEY=$(openssl rand -base64 32)" >> .env
 # Contrasena SMTP cifrada de alerts-service (AS2-106).
 grep -q '^ALERTS_SECRET_KEY=' .env || echo "ALERTS_SECRET_KEY=$(openssl rand -base64 32)" >> .env
+# Token compartido gateway -> alerts-service y usuario de solo lectura de las reglas DATA (HU-21).
+grep -q '^ALERTS_INGEST_TOKEN=' .env || echo "ALERTS_INGEST_TOKEN=$(rand)" >> .env
+grep -q '^ALERTS_READER_DB_PASSWORD=' .env || echo "ALERTS_READER_DB_PASSWORD=$(rand)" >> .env
 
 mkdir -p certs backups
 if [ ! -f certs/tls.crt ] || [ ! -f certs/tls.key ]; then

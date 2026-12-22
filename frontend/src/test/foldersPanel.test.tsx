@@ -163,7 +163,7 @@ describe("carpetas del socio", () => {
         current = { ...linkedStatus, health: "ERROR", problems: ["La carpeta compartida /mnt/erp/SocioA no esta disponible (¿recurso compartido desmontado?)"] };
         renderPanel({ ...partner, folderState: "SAMBA_LINKED", sharedFolderName: "SocioA" });
         expect(await screen.findByText(/recurso compartido desmontado/)).toBeInTheDocument();
-        expect(screen.getByText("Error", { selector: ".ant-tag" })).toBeInTheDocument();
+        expect(screen.getByText("Error", { selector: ".status-indicator > span" }).closest(".status-indicator")).toHaveClass("status-error");
     });
 
     it("la lista de socios muestra la etapa de carpetas de cada uno", async () => {

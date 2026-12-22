@@ -1,5 +1,5 @@
-import { CheckCircleOutlined, CloseCircleOutlined } from "@ant-design/icons";
-import { Alert, App, Button, Descriptions, Drawer, Popconfirm, Space, Table, Tabs, Tag, Typography } from "antd";
+import { CheckCircleOutlined, CloseCircleOutlined, EllipsisOutlined } from "@ant-design/icons";
+import { Alert, App, Button, Descriptions, Drawer, Dropdown, Modal, Space, Table, Tabs, Tag, Typography } from "antd";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { documentsApi, type EdiDocument, type StorageStatus } from "../../service/documentsApi";
@@ -7,6 +7,7 @@ import { describeElements, splitX12, type EdiSegment } from "../../utils/ediPars
 import { formatDateTime } from "../../utils/dateTime";
 import As2TestSend from "./As2TestSend";
 import As2PartnerSend from "./As2PartnerSend";
+import DocumentException from "./DocumentException";
 import DocumentMdnPanel from "./DocumentMdnPanel";
 import { StatusTag } from "./documentTags";
 
@@ -50,6 +51,7 @@ export default function DocumentDrawer({ doc, canSend, canDelete, onClose, onDel
     const [content, setContent] = useState<string | null>(null);
     const [storage, setStorage] = useState<StorageStatus | null>(null);
     const [error, setError] = useState<string | null>(null);
+    const [confirmDelete, setConfirmDelete] = useState(false);
 
     // El panel monta un cajon nuevo por documento (key): el estado empieza vacio y solo se llena aqui.
     useEffect(() => {
@@ -182,26 +184,58 @@ export default function DocumentDrawer({ doc, canSend, canDelete, onClose, onDel
             open
             width="min(920px, 100vw)"
             onClose={onClose}
-            title={t("repository.detail.title", { type: doc.typeCode, partner: doc.partnerAs2Name })}
+            title={
+                // El estado junto al título: es lo que se busca al abrir el detalle (AS2-145, H25).
+                <Space size={8} wrap>
+                    <span>{t("repository.detail.title", { type: doc.typeCode, partner: doc.partnerAs2Name })}</span>
+                    <StatusTag status={doc.status} />
+                </Space>
+            }
+            // Una acción principal a la vista y el resto en "Más acciones", con borrar al final y separado
+            // (AS2-149, H12 y H18).
             extra={
                 <Space wrap>
-                    <Button disabled={content === null} onClick={() => content !== null && download(content, doc.fileName ?? "documento.edi")}>
-                        {t("repository.detail.download")}
-                    </Button>
-                    <Button disabled={content === null} onClick={() => content !== null && onOpenInViewer(content)}>
-                        {t("repository.detail.openInViewer")}
-                    </Button>
                     {canSend && <As2PartnerSend content={content} fileName={doc.fileName ?? "documento.edi"} />}
                     {canSend && <As2TestSend content={content} fileName={doc.fileName ?? "documento.edi"} />}
-                    {canDelete && (
-                        <Popconfirm title={t("repository.detail.deleteConfirm")} onConfirm={() => void remove()}>
-                            <Button danger>{t("repository.detail.delete")}</Button>
-                        </Popconfirm>
-                    )}
+                    <Dropdown
+                        trigger={["click"]}
+                        menu={{
+                            items: [
+                                { key: "download", label: t("repository.detail.download"), disabled: content === null },
+                                { key: "viewer", label: t("repository.detail.openInViewer"), disabled: content === null },
+                                ...(canDelete
+                                    ? [
+                                          { type: "divider" as const },
+                                          { key: "delete", danger: true, label: t("repository.detail.delete") },
+                                      ]
+                                    : []),
+                            ],
+                            onClick: ({ key }) => {
+                                if (key === "download" && content !== null) download(content, doc.fileName ?? "documento.edi");
+                                if (key === "viewer" && content !== null) onOpenInViewer(content);
+                                if (key === "delete") setConfirmDelete(true);
+                            },
+                        }}
+                    >
+                        <Button icon={<EllipsisOutlined />}>{t("repository.detail.more")}</Button>
+                    </Dropdown>
+                    <Modal
+                        open={confirmDelete}
+                        title={t("repository.detail.deleteConfirm")}
+                        okText={t("repository.detail.delete")}
+                        okButtonProps={{ danger: true }}
+                        cancelText={t("repository.detail.cancel")}
+                        onOk={() => {
+                            setConfirmDelete(false);
+                            void remove();
+                        }}
+                        onCancel={() => setConfirmDelete(false)}
+                    />
                 </Space>
             }
         >
             {error && <Alert type="error" showIcon message={error} style={{ marginBottom: 12 }} />}
+            <DocumentException doc={doc} />
             <Tabs
                 items={[
                     { key: "summary", label: t("repository.detail.summary"), children: summary },

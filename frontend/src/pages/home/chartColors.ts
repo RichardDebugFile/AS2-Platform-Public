@@ -1,16 +1,10 @@
-import { color, palette } from "../../theme";
+import { useThemeStore } from "../../store/themeStore";
+import { outcomeColorsFor, type OutcomeColors } from "../../theme";
 
-/**
- * Colores de resultado del tablero (estados del sistema de diseño): verde termino bien, rojo con
- * error, azul en curso y ambar repetido. Validados juntos para daltonismo y contraste sobre blanco.
- * Siempre van con su leyenda o etiqueta; el color nunca es la unica pista.
- */
-export const outcomeColor = {
-    OK: color.success,
-    FAILED: color.error,
-    IN_PROGRESS: palette.blue600,
-    DUPLICATE: color.warning,
-} as const;
-
-export type Outcome = keyof typeof outcomeColor;
+export type Outcome = keyof OutcomeColors;
 export const OUTCOMES: readonly Outcome[] = ["OK", "FAILED", "IN_PROGRESS", "DUPLICATE"];
+
+/** Colores de resultado del modo activo, compartidos por la barra de resultado y el tráfico por día. */
+export function useOutcomeColors(): OutcomeColors {
+    return outcomeColorsFor(useThemeStore((s) => s.mode));
+}

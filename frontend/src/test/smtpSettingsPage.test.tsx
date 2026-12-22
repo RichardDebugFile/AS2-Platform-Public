@@ -73,9 +73,11 @@ function renderPage() {
 
 describe("configuracion de correo", () => {
     it("solo la ve ADMIN, en el menu de Alertas", () => {
-        expect(menuFor(["ADMIN"]).find((s) => s.key === "alerts")?.entries.map((e) => e.path)).toEqual(["/alerts/smtp"]);
-        expect(menuFor(["OPERATOR"]).some((s) => s.key === "alerts")).toBe(false);
-        expect(menuFor(["AUDITOR"]).some((s) => s.key === "alerts")).toBe(false);
+        const paths = (role: "ADMIN" | "OPERATOR" | "AUDITOR") =>
+            menuFor([role]).find((s) => s.key === "alerts")?.entries.map((e) => e.path);
+        expect(paths("ADMIN")).toEqual(["/alerts/notifications", "/alerts/rules", "/alerts/smtp"]);
+        expect(paths("OPERATOR")).toEqual(["/alerts/notifications", "/alerts/rules"]);
+        expect(paths("AUDITOR")).toEqual(["/alerts/notifications", "/alerts/rules"]);
     });
 
     it("sin configuracion lo dice y no deja enviar la prueba", async () => {

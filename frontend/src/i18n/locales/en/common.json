@@ -1,5 +1,7 @@
 {
   "diagnostics": {
+    "stepsIntro": "Check the partner in this order; each step rules out a different cause.",
+    "steps": {"ping": "Checks that the partner's AS2 address answers from the platform.", "inspect": "Shows the TLS certificate its server presents, to load it as SSL if no known CA issued it.", "testSend": "Sends a signed and encrypted 997 and waits for its MDN: confirms certificates, algorithms and receipt end to end."},
     "tab": "Test",
     "profile": "Server profile",
     "ping": "Test connection",
@@ -43,12 +45,18 @@
     "documentsGroup": "Documents",
     "documents": "EDI documents",
     "alertsGroup": "Alerts",
+    "alertNotifications": "Notices",
+    "alertRules": "Alert rules",
     "smtp": "Email settings",
     "auditGroup": "Audit",
     "audit": "Audit log",
     "administration": "Administration",
     "users": "Users",
-    "system": "System status"
+    "system": "System status",
+    "main": "Main menu",
+    "open": "Open the menu",
+    "collapse": "Collapse the menu",
+    "expand": "Expand the menu"
   },
   "userMenu": {
     "logout": "Sign out"
@@ -92,6 +100,15 @@
       "refresh": "Refresh",
       "clear": "Reset"
     },
+    "attention": {
+      "title": "Needs attention ({{count}})",
+      "titleNone": "Needs attention",
+      "none": "Nothing needs attention in the selected range.",
+      "docsUnavailable": "Could not query the documents with errors.",
+      "moreErrors_one": "See the document with errors in Documents",
+      "moreErrors_other": "See the {{count}} documents with errors in Documents",
+      "expiringLabel": "Expiring"
+    },
     "kpi": {
       "total": "Documents",
       "detail": "In progress: {{inProgress}} · Duplicates: {{duplicates}}",
@@ -99,7 +116,10 @@
       "failed": "Failed",
       "successRate": "Success rate",
       "rateHint": "Over finished documents",
-      "noRate": "No document with a final result"
+      "noRate": "No document with a final result",
+      "change": "{{value}} vs. the previous period",
+      "changePoints": "{{value}} points vs. the previous period",
+      "same": "Same as the previous period"
     },
     "byDay": {
       "title": "Traffic per day",
@@ -159,7 +179,6 @@
     "problems_other": "{{count}} services with problems",
     "auto": "Auto check (30 s)",
     "latency": "Latency:",
-    "noComponents": "The service publishes no internal checks.",
     "gatewayNote": "It answers this request: if you see it, it is online.",
     "components": {
       "db": "Database",
@@ -192,5 +211,9 @@
     },
     "componentOk": "OK",
     "componentDown": "Failing"
-  }
+  },
+  "filters": { "any": "Any" },
+  "theme": { "toDark": "Switch to dark mode", "toLight": "Switch to light mode" },
+  "x12Types": { "810": "Invoice", "820": "Payment remittance", "846": "Inventory", "850": "Purchase order", "855": "Order acknowledgment", "856": "Ship notice", "860": "Order change", "889": "Promotion announcement", "997": "Functional acknowledgment" },
+  "unavailable": { "title": "Could not load", "retry": "Retry", "errors": "No errors in the selected range." }
 }

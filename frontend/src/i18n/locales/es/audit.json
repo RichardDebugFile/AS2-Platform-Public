@@ -68,9 +68,27 @@
     "DOCUMENT_COPY_RESTORED": "Copia al socio restaurada",
     "SMTP_CONFIG_UPDATED": "Configuración de correo guardada",
     "SMTP_TEST_SENT": "Correo de prueba",
+    "ALERT_RULE_CREATED": "Regla de alerta creada",
+    "ALERT_RULE_UPDATED": "Regla de alerta modificada",
+    "ALERT_RULE_DELETED": "Regla de alerta eliminada",
+    "ALERT_SUBSCRIPTION_ADDED": "Destinatario de alerta agregado",
+    "ALERT_SUBSCRIPTION_REMOVED": "Destinatario de alerta quitado",
+    "ALERT_NOTIFICATION_ACKNOWLEDGED": "Aviso reconocido",
     "DOCUMENT_TYPE_CREATED": "Tipo de documento registrado",
     "DOCUMENT_TYPE_UPDATED": "Tipo de documento modificado",
     "DOCUMENT_TYPE_DELETED": "Tipo de documento borrado",
-    "PARTNER_DOCUMENT_TYPES_UPDATED": "Documentos del socio"
+    "PARTNER_DOCUMENT_TYPES_UPDATED": "Documentos del socio",
+    "DOCUMENT_SEND_FAILED": "Envío fallido",
+    "DOCUMENT_RECEIVE_FAILED": "Recepción fallida",
+    "DUPLICATE_DETECTED": "Documento repetido descartado",
+    "SIGNATURE_NOT_REQUIRED": "Recibido sin firma (permitido por el socio)",
+    "AS2_MDN_SENT": "Acuse enviado al socio",
+    "AS2_MDN_SEND_FAILED": "No se pudo enviar el acuse al socio",
+    "ACK_997_SEND_FAILED": "No se pudo enviar el 997",
+    "MDN_MIC_MISMATCH": "El acuse no coincide con lo enviado",
+    "MDN_REJECTED": "Acuse rechazado",
+    "MDN_STORAGE_FAILED": "No se pudo guardar el acuse",
+    "MDN_WAIT_NOTICE": "Acuse demorado",
+    "MDN_TIMEOUT": "Acuse vencido"
   }
 }

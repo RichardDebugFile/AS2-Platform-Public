@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { as2Api, type TestSendResult } from "../../service/as2Api";
 import type { ApiError } from "../../service/dataService";
-import { color } from "../../theme";
+import { useColors } from "../../hooks/useColors";
 
 interface Props {
     /** Documento a enviar; null mientras no esta disponible. */
@@ -13,6 +13,7 @@ interface Props {
 }
 
 function Check({ ok, yes, no }: Readonly<{ ok: boolean; yes: string; no: string }>) {
+    const color = useColors();
     return ok ? (
         <Space size={6}>
             <CheckCircleFilled style={{ color: color.success }} />

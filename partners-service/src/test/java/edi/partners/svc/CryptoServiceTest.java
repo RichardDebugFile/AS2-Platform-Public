@@ -37,4 +37,12 @@ class CryptoServiceTest {
         CryptoService crypto = new CryptoService(KEY);
         assertThatThrownBy(() -> crypto.decrypt("bm8tZXMtdmFsaWRv")).isInstanceOf(IllegalStateException.class);
     }
+
+    @Test
+    void conClavesObligatorias_sinClave_noArranca() {
+        assertThatThrownBy(() -> new CryptoService(" ", true))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("PARTNERS_SECRET_KEY es obligatoria");
+        assertThat(new CryptoService(KEY, true).decrypt(new CryptoService(KEY).encrypt("y"))).isEqualTo("y");
+    }
 }

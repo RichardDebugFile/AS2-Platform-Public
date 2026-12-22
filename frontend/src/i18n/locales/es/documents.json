@@ -19,7 +19,9 @@
     "match": "MIC coincide",
     "signature": "Firma válida",
     "delivery": "Entrega confirmada",
-    "download": "Descargar MDN"
+    "download": "Descargar MDN",
+    "dispositionOk": "Procesado por el socio",
+    "dispositionError": "Rechazado o con error"
   },
   "title": "Documentos EDI",
   "tabs": {
@@ -178,6 +180,36 @@
       "PROCESSING_FAILED": "Error al procesar",
       "DUPLICATE": "Repetido"
     },
+    "exception": {
+      "cause": "Causa:",
+      "next": "Qué hacer:",
+      "loading": "consultando la bitácora…",
+      "noCause": "la bitácora no registra el detalle.",
+      "audit": "Ver sus eventos en la bitácora",
+      "actions": {
+        "SEND_FAILED": "Compruebe la conexión con el socio en Socios → Prueba y vuelva a enviarlo con \"Enviar a un socio\".",
+        "MDN_FAILED": "Revise con el socio la causa del acuse y los certificados de firma y cifrado de su ficha; luego vuelva a enviarlo.",
+        "VALIDATION_FAILED": "Ábralo en el visor, corrija el segmento señalado y regístrelo de nuevo.",
+        "DELIVERY_FAILED": "Revise la carpeta del socio en Socios → Carpetas; la copia se repite cuando la carpeta vuelve a estar disponible.",
+        "PROCESSING_FAILED": "Revise el estado del sistema y vuelva a registrarlo; si se repite, consulte la bitácora.",
+        "default": "Consulte la bitácora para ver la secuencia completa."
+      }
+    },
+    "statusHint": {
+      "CREATED": "Guardado en el repositorio, todavía sin enviar.",
+      "RECEIVED": "Llegó del socio y quedó guardado en el repositorio.",
+      "SENT": "El socio lo recibió; falta su acuse.",
+      "MDN_PENDING": "Enviado; el acuse del socio llegará por separado.",
+      "MDN_RECEIVED": "El socio confirmó la recepción con un acuse válido.",
+      "VALIDATED": "Cumple el esquema X12 del tipo de documento.",
+      "DELIVERED": "Entregado y copiado en la carpeta del socio.",
+      "SEND_FAILED": "No se pudo entregar el documento al socio.",
+      "MDN_FAILED": "El socio respondió que no pudo procesar el documento.",
+      "VALIDATION_FAILED": "No cumple el esquema X12 del tipo de documento.",
+      "DELIVERY_FAILED": "No se pudo copiar a la carpeta del socio.",
+      "PROCESSING_FAILED": "Falló el procesamiento interno del documento.",
+      "DUPLICATE": "El socio reenvió un Message-ID ya recibido; no se duplicó."
+    },
     "copy": {
       "COPIED": "Copiado al socio",
       "PENDING": "Copia pendiente",
@@ -194,7 +226,10 @@
       "size": "Tamaño"
     },
     "empty": "No hay documentos para estos filtros",
+    "emptyNone": "Todavía no hay documentos en el repositorio.",
     "detail": {
+      "more": "Más acciones",
+      "cancel": "Cancelar",
       "title": "Documento {{type}} · {{partner}}",
       "summary": "Resumen",
       "content": "Contenido",
@@ -234,7 +269,7 @@
     "confirm": "Enviar documento"
   },
   "as2Test": {
-    "send": "Enviar por AS2 (prueba)",
+    "send": "Enviar al socio de prueba",
     "title": "Envío AS2 de prueba",
     "help": "El documento se envía al socio de prueba firmado (SHA-256), cifrado (AES-256) y con acuse MDN firmado. No se registra en el repositorio.",
     "delivered": "Entregado: el socio confirmó la recepción con un MDN válido.",

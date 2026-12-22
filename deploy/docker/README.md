@@ -48,6 +48,32 @@ ERP de los otros servicios.
 | `db` | PostgreSQL 16 con una base y un usuario por servicio | ninguno |
 | `backup` | `pg_dump` diario de cada base, conserva 7 días | ninguno |
 
+## Instalación en un comando
+
+En una máquina con Docker, desde la raíz del repositorio:
+
+```bash
+./install.sh                          # Linux, macOS o Git Bash
+COMPOSE_PROFILES=demo ./install.sh    # con el socio OpenAS2 y el correo de prueba Mailpit
+```
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\install.ps1    # Windows: ejecuta install.sh con Git Bash
+```
+
+Prepara el `.env` y el certificado, construye las imágenes, crea las carpetas de los socios, arranca
+esperando a que los seis servicios, la base y el proxy estén sanos y corre `smoke-test.sh`. Al final
+informa el tiempo de arranque y el total. `--no-build` usa las imágenes ya construidas. Se puede
+repetir: no sobrescribe secretos ni datos. La contraseña del administrador queda en `ADMIN_PASSWORD`
+del `.env` y solo se muestra cuando `init-env.sh` corre en una terminal, para que no quede en los logs
+de un pipeline. El workflow `Docker` instala así la plataforma en cada cambio, con un límite de 15
+minutos para todo el paso.
+
+`smoke-test.sh` comprueba HTTPS y la redirección, los puertos publicados, el login con cookies
+`Secure`, la lista de socios, el tablero de Inicio, las carpetas de un socio, el reinicio automático,
+el respaldo restaurable y, con el perfil `demo`, un envío AS2 a OpenAS2 cuyo MDN vuelve firmado, con
+disposición `processed` y el MIC coincidente.
+
 ## Puesta en marcha
 
 Requisito: Docker (Docker Desktop en Windows). En Windows, los scripts se ejecutan con Git Bash.
@@ -131,6 +157,13 @@ En Git Bash, los comandos manuales que pasan rutas del contenedor a `docker` (po
 
 ## Variables (`.env`)
 
+`.env.example` lista todas las variables, con las de secreto vacías. `init-env.sh` genera el `.env` real.
+El stack arranca auth-service, partners-service y alerts-service con `APP_REQUIRE_SECRETS=true`: sin sus
+claves (incluido `ALERTS_INGEST_TOKEN`), o con la contraseña de ejemplo del administrador, el servicio no
+arranca en lugar de usar claves temporales como en desarrollo. `ALERTS_INGEST_TOKEN` y
+`ALERTS_READER_DB_PASSWORD` ya no tienen valor por defecto en `docker-compose.yml`: `init-env.sh` los
+añade a un `.env` existente y `start.sh` lo ejecuta en cada arranque.
+
 | Variable | Uso |
 |---|---|
 | `SERVER_NAME`, `HTTP_PORT`, `HTTPS_PORT` | Nombre público y puertos del proxy |
@@ -138,7 +171,11 @@ En Git Bash, los comandos manuales que pasan rutas del contenedor a `docker` (po
 | `AUTH_JWT_PRIVATE_KEY_PEM`, `AUTH_JWT_PUBLIC_KEY_PEM` | Par RSA de los JWT (fijo: reiniciar no cierra sesiones) |
 | `AUTH_MFA_SECRET_KEY` | Clave AES de los secretos MFA |
 | `PARTNERS_SECRET_KEY` | Clave AES de las claves de autenticación básica de los socios (se añade a un `.env` existente) |
+| `ALERTS_SECRET_KEY` | Clave AES de la contraseña del servidor de correo |
+| `ALERTS_INGEST_TOKEN` | Token compartido entre el gateway y alerts-service para informar cada llamada a la API (reglas de alerta por API; se añade a un `.env` existente) |
+| `ALERTS_READER_DB_PASSWORD` | Contraseña de `alerts_reader`, usuario de solo lectura de la base de documentos con el que corren las reglas de datos (se añade a un `.env` existente; `start.sh` crea el usuario si la base ya existía) |
 | `ADMIN_USER`, `ADMIN_PASSWORD`, `ADMIN_EMAIL` | Administrador inicial |
+| `AS2_SPIKE_ENABLED` | Envío de prueba a OpenAS2 desde la consola (por defecto `true`; el servidor de Azure lo apaga) |
 | `BACKUP_INTERVAL_SECONDS`, `BACKUP_RETENTION_DAYS` | Frecuencia y retención del respaldo (opcionales) |
 | `ERP_SHARED_PATH` | Ruta del host donde está montado el recurso compartido del ERP (opcional; por defecto `./shared`) |
 | `AS2_OUR_AS2_ID`, `AS2_MDN_ADDRESS` | Identificador AS2 de la plataforma y dirección para solicitar acuses |
@@ -169,11 +206,49 @@ Mismo procedimiento con `SERVER_NAME` = dominio público. Se reemplazan `certs/t
 `certs/tls.key` por los de una CA pública (por ejemplo, Let's Encrypt) y se reinicia `proxy`. El
 cortafuegos solo debe abrir 22 (SSH por clave), 80 y 443.
 
+Para una máquina virtual de Azure, con certificado de Let's Encrypt que se renueva solo, siga
+[`deploy/azure`](../azure/README.md). `SMOKE_HOST=<dominio> ./smoke-test.sh` comprueba el servidor por su
+nombre público.
+
 ## Verificación automática
 
-El workflow `Docker` de GitHub Actions levanta el stack completo con el perfil `demo`. Ejecuta
-`smoke-test.sh` y después las colecciones de Postman de todos los servicios con Newman, en cada
-cambio de `deploy/docker/` o de una colección.
+El workflow `Docker` de GitHub Actions instala el stack completo con `./install.sh` y el perfil `demo`,
+lo que incluye `smoke-test.sh`, y después corre las colecciones de Postman de todos los servicios con
+Newman, en cada cambio de `deploy/docker/`, de `install.sh` o de una colección.
+
+## Prueba AS2 de punta a punta sin socio real
+
+Se prueba contra OpenAS2, el socio de prueba del perfil `demo`, y no con una segunda instancia de la
+plataforma (`docker-compose.b.yml`):
+
+- OpenAS2 es un software AS2 independiente. Una segunda instancia comparte el mismo código: un error
+  de interpretación del estándar se repetiría en los dos extremos y la prueba pasaría igual. Los
+  problemas de interoperabilidad de los sprints 6 y 7 (el asunto y el identificador `aes256` que exige
+  OpenAS2, los bytes nulos del MDN y el MDN asíncrono) solo aparecieron contra OpenAS2.
+- Ya forma parte del stack: el perfil `demo` lo levanta con certificados de prueba y el pipeline lo
+  usa en cada cambio. Una segunda instancia duplicaría los seis servicios y la base, con el doble de
+  memoria, y exigiría su propio `.env`, certificados y acuerdo cruzado.
+- `deploy/interop` queda como el entorno aislado del spike AS2-94 para pruebas manuales con
+  `enviar.sh`; no usa la base ni los volúmenes de esta carpeta.
+
+Con `COMPOSE_PROFILES=demo`, la prueba de humo envía un 850 firmado y cifrado a OpenAS2 y exige que el
+MDN vuelva firmado, con disposición `processed` y el MIC coincidente; la colección Postman del
+`as2-adapter` repite el envío con más comprobaciones. La recepción desde OpenAS2, con su MDN y el 997
+de vuelta, se prueba como se describe en la sección de variables.
+
+## Revisión del stack contenerizado (AS2-158)
+
+| Criterio | Estado |
+|---|---|
+| Dockerfile multi-etapa | Cumple: servicios Java (Maven → JRE Alpine) y consola (Node → nginx) |
+| Usuario sin privilegios | Cumple en los servicios Java (`app`), OpenAS2 (UID 1000) y PostgreSQL, que cede los privilegios al arrancar. Excepciones aceptadas, sin puertos publicados: el proceso maestro de nginx abre los puertos 80 y 443 como root y sus trabajadores corren sin privilegios; `backup` corre como root para escribir los volcados en la carpeta del equipo `backups/`, cuyo dueño cambia según la máquina; `as2-certs` genera los certificados de prueba y termina; Mailpit es una imagen de terceros solo del perfil `demo`, publicada en `127.0.0.1` |
+| Comprobación de salud | Cumple en la base, los seis servicios, el proxy, OpenAS2 y Mailpit. `backup` es un bucle sin puerto y `as2-certs` termina al generar los certificados |
+| Reinicio y logs | `restart: unless-stopped` y rotación de 10 MB × 14 archivos en todos los contenedores |
+| Puertos | Solo el proxy publica 80 y 443; la prueba de humo lo verifica |
+| Volúmenes | `as2-platform_dbdata`, `as2-platform_as2data` y `as2-platform_as2certs`: Compose antepone el nombre del proyecto. No se renombran a `as2platform-*`, porque un nombre nuevo dejaría huérfanos los datos de las instalaciones existentes, incluido el servidor de Azure |
+| `.env.example` sin secretos | Agregado; antes solo existía el `.env` generado |
+| Secretos fuera de los logs | `init-env.sh` ya no imprime la contraseña del administrador cuando no corre en una terminal: el pipeline la mostraba en el log de cada ejecución |
+| Prueba de humo | Ampliada con el tablero y el envío AS2 con su MDN |
 
 ## API con Newman
 
@@ -206,7 +281,7 @@ npx -y newman@6.2.1 run partners-service/postman/partners-service.postman_collec
 | `documents-service` | Interpretar, validar y generar X12; registro en el repositorio, reenvío con el mismo Message-ID, detalle, contenido, tablero y consistencia; permisos de AUDITOR |
 | `as2-adapter` | Envío AS2 de prueba a OpenAS2 con MDN firmado (necesita el perfil `demo`), 403 con AUDITOR y 401 sin sesión |
 | `partners-service` | Socios, bitácora, certificados con doble compuerta y catálogo de tipos de documento ("Carpetas" necesita además la carpeta compartida del ERP) |
-| `alerts-service` | Configuración SMTP sin devolver la contraseña, correo de prueba que llega a Mailpit, 502 con la causa si el servidor no responde y la bitácora de esos cambios (necesita el perfil `demo`; deja guardada la configuración de Mailpit) |
+| `alerts-service` | Configuración SMTP sin devolver la contraseña, correo de prueba que llega a Mailpit, 502 con la causa si el servidor no responde y la bitácora de esos cambios; reglas de alerta: consulta que modifica datos rechazada, regla de datos cuyo aviso llega a Mailpit, reconocimiento que evita repetirlo, silencio, regla de API alimentada por el gateway y vigilancia de certificados que no se elimina (necesita el perfil `demo`; deja guardada la configuración de Mailpit y elimina las reglas que crea) |
 
 Los usuarios, socios y documentos que crean llevan nombres aleatorios y se desactivan o se borran al
 final de cada colección; ninguna escribe credenciales en el repositorio.

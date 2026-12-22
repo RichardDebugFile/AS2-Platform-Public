@@ -6,6 +6,87 @@ Qué cambia en cada versión y para qué sirve. Escrito para quien administra o 
 
 ## Sin publicar
 
+## 1.0.0 — 2026-12-21
+
+### Novedades
+- Alertas y avisos por correo (HU-21). Tres tipos de regla: llamadas a la API que responden con ciertos
+  códigos o tardan más de lo indicado (el gateway informa cada llamada; las iguales en la misma hora se
+  agrupan), consultas SELECT de solo lectura sobre la base de documentos con su horario, y la vigilancia
+  diaria de certificados de los socios y del TLS propio con umbrales de días (30, 15 y 7 por defecto; el
+  último, urgente). Cada regla tiene destinatarios, severidad y estado activa, pausada o silenciada por
+  unas horas. Los avisos se envían por correo con el servidor configurado, registran cada intento, se
+  reintentan si fallan y, al reconocerlos con una nota, dejan de repetirse. Solo el administrador cambia
+  las reglas; todos los roles consultan y reconocen avisos. Variables nuevas `ALERTS_INGEST_TOKEN` y
+  `ALERTS_READER_DB_PASSWORD`, que `init-env.sh` añade a un `.env` existente.
+- Consola más clara (HU-25). Inicio abre con "Requiere atención": los documentos con error, cada uno
+  enlazado a su detalle, y los certificados por caducar; las cifras se comparan con el periodo anterior.
+  Un documento con error dice la causa registrada y qué hacer. La ficha del socio guarda todas sus pestañas
+  con un solo botón, marca las que tienen cambios y configura el MDN en un solo lugar; las acciones de
+  baja y borrado quedan en "Más acciones".
+- Carga, menú y movimiento (HU-25). Esqueletos mientras cargan las tablas, estados vacíos con el siguiente
+  paso, barra lateral que se pliega a iconos (y se recuerda), menú desde un botón en pantallas angostas,
+  el mismo selector de idioma en toda la consola y animaciones breves que se apagan con "reducir
+  movimiento" del sistema.
+- Indicador de estado único en la consola (HU-25). Documentos, bitácora, socios, carpetas, certificados,
+  usuarios y estado del sistema muestran el estado con una forma, un color y un texto; el código técnico
+  aparece al pasar el cursor. Los documentos usan la misma clasificación que el tablero de Inicio.
+- Modo oscuro de la consola (HU-25). Un botón en la cabecera alterna entre modo claro y oscuro; la
+  consola recuerda la elección en el navegador y, la primera vez, sigue la preferencia del sistema.
+- En Windows, `start.bat` levanta la plataforma completa en Docker (con OpenAS2 como socio de prueba) y
+  abre `https://localhost`; `stop.bat` la detiene sin borrar datos. El modo desarrollo pasa a
+  `scripts\win\dev-start.bat`, `dev-stop.bat` y `dev-build.bat`, y se quitan los siete lanzadores por
+  servicio que ya no se usaban (AS2-166).
+- Despliegue en una máquina virtual de Azure (HU-22). `deploy/azure` crea la infraestructura, prepara el
+  servidor, obtiene y renueva un certificado de Let's Encrypt y apaga la máquina cada noche. `smoke-test.sh` también comprueba un
+  servidor con nombre público (`SMOKE_HOST`).
+- Instalación en un comando (HU-22). `./install.sh` (o `install.ps1` en Windows) prepara el `.env`, construye,
+  arranca con todos los servicios sanos y corre la prueba de humo, que ahora también comprueba el tablero y,
+  con el perfil demo, un envío AS2 a OpenAS2 con su MDN firmado y procesado. `deploy/docker/.env.example`
+  documenta las variables sin secretos.
+- Entrega continua a Azure (HU-22). Cada versión que llega a `main` queda lista para desplegar y espera
+  la aprobación del administrador en GitHub; al aprobarla se enciende la máquina si estaba apagada, se
+  respalda la base, se despliega con reversión automática y se comprueba la plataforma desde internet.
+
+- Consola de demostración sin backend (HU-23). `npm run build:demo` genera la consola con datos ficticios
+  que se responden en el navegador, sin peticiones de red, para presentar la plataforma sin servidor.
+
+### Seguridad
+- Claves obligatorias en el stack (HU-23). auth-service, partners-service y alerts-service no arrancan sin
+  sus claves de cifrado, sin el par RSA de los JWT o con la contraseña de ejemplo del administrador; en
+  desarrollo siguen usando claves temporales. `ALERTS_INGEST_TOKEN` y `ALERTS_READER_DB_PASSWORD` dejan de
+  tener valor por defecto. El servidor de Azure apaga el envío de prueba a OpenAS2 y cada despliegue lleva
+  el clon del servidor al commit de las imágenes y completa el `.env` con las claves nuevas.
+
+### Correcciones
+- `init-env.sh` ya no muestra la contraseña del administrador cuando no corre en una terminal, para que no
+  quede en los logs del pipeline; sigue disponible en `ADMIN_PASSWORD` del `.env`.
+- En el modo desarrollo de Windows, Estado del sistema e Inicio decían "No se pudo conectar con el
+  servidor" aunque los servicios respondían: el gateway no daba permiso CORS a la consola en sus propios
+  endpoints. Además, `dev-start.bat` compila antes de arrancar si algún servicio quedó con una versión
+  vieja (AS2-166).
+- Cuando una consulta falla, Inicio y Documentos dicen "No se pudo consultar" con un botón para
+  reintentar, en lugar de mostrar ceros o "no hay datos" (HU-25).
+- La bitácora traduce los 12 eventos de fallo y de acuses que antes aparecían con su código interno, como
+  `DOCUMENT_SEND_FAILED` o `MDN_TIMEOUT`; una prueba avisa si un servicio publica un evento sin traducción.
+- El reporte de Inicio nombra cada tipo de documento ("850 · Orden de compra") y los certificados por
+  caducar muestran su uso traducido. El detalle de un documento muestra su estado junto al título.
+- La columna "Carpeta del socio" solo destaca la copia pendiente; el aviso del perfil demo de Mailpit
+  solo aparece con la consola abierta en el propio equipo.
+- Contraste legible en toda la consola (HU-25). Los textos secundarios, las etiquetas de estado y los
+  textos guía de los filtros cumplen el contraste mínimo de WCAG 2.2 AA en los dos modos.
+- Los filtros de Documentos y de la Bitácora muestran siempre su nombre ("Estado: Recibido"), también
+  después de elegir un valor.
+- En los gráficos de Inicio, "Repetidos" usa un gris neutro en lugar del ámbar, que se confundía con el
+  rojo de "Con error" para personas con daltonismo.
+
+### Al actualizar
+- alerts-service aplica la migración V2 (reglas, suscripciones y avisos).
+- Variables nuevas `ALERTS_INGEST_TOKEN` y `ALERTS_READER_DB_PASSWORD`: `init-env.sh` las añade a un `.env`
+  existente, y `start.sh` y el despliegue en Azure lo ejecutan. `db/ensure-roles.sh` crea el usuario de solo
+  lectura `alerts_reader` en una base ya creada.
+- El stack exige sus claves (`APP_REQUIRE_SECRETS=true`): un `.env` hecho a mano con la contraseña de ejemplo
+  del administrador ya no arranca.
+
 ## 0.9.0 — 2026-12-06
 
 ### Novedades

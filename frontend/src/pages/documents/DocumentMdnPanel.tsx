@@ -1,6 +1,7 @@
-import { Alert, Button, Descriptions, Space, Spin, Tag } from "antd";
+import { Alert, Button, Descriptions, Space, Spin } from "antd";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import StatusIndicator from "../../components/StatusIndicator";
 import { documentsApi, type DocumentMdn } from "../../service/documentsApi";
 
 export default function DocumentMdnPanel({ id }: Readonly<{ id: string }>) {
@@ -28,7 +29,7 @@ export default function DocumentMdnPanel({ id }: Readonly<{ id: string }>) {
     const processed = /(?:^|;\s*)processed(?:$|\/warning:)/i.test(mdn.disposition);
     return <Space direction="vertical" style={{ width: "100%" }}>
         <Descriptions title={title} bordered column={1} size="small" items={[
-            { key: "disposition", label: t("disposition"), children: <Tag color={processed ? "green" : "red"}>{mdn.disposition}</Tag> },
+            { key: "disposition", label: t("disposition"), children: <StatusIndicator level={processed ? "ok" : "error"} label={t(processed ? "dispositionOk" : "dispositionError")} code={mdn.disposition} /> },
             { key: "mode", label: t("mode"), children: mdn.deliveryMode ?? t("unknown") },
             { key: "expected", label: t("expected"), children: <span className="mono-wrap">{mdn.expectedMic ?? t("unknown")}</span> },
             { key: "actual", label: t("actual"), children: <span className="mono-wrap">{mdn.receivedMic ?? t("unknown")}</span> },

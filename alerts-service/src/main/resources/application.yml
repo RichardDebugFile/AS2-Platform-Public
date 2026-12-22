@@ -30,6 +30,22 @@ management:
       show-components: always
 
 alerts:
+  # Zona horaria de los avisos y de las tareas programadas (vigilancia de certificados a las 08:00).
+  zone: ${ALERTS_ZONE:America/Guayaquil}
+  ingest:
+    # Token compartido con el gateway para POST /internal/ingest/api-call (HU-21). Vacio: ingesta desactivada.
+    token: ${ALERTS_INGEST_TOKEN:}
+  data:
+    # Base que consultan las reglas DATA, con un usuario de solo lectura (alerts_reader).
+    url: ${ALERTS_DATA_DB_URL:jdbc:postgresql://localhost:5432/documents}
+    username: ${ALERTS_DATA_DB_USERNAME:alerts_reader}
+    password: ${ALERTS_DATA_DB_PASSWORD:alerts_reader}
+    timeout-seconds: 10
+  cert:
+    # Certificados activos de los socios y TLS propio que vigila la regla CERT.
+    partners-url: ${PARTNERS_SERVICE_URL:http://localhost:8081}
+    as2-url: ${AS2_ADAPTER_URL:http://localhost:8085}
+    thresholds: ${ALERTS_CERT_THRESHOLDS:30,15,7}
   # Clave AES-256 (32 bytes en Base64) con la que se cifra la contrasena SMTP. La genera init-env.sh.
   secret-key: ${ALERTS_SECRET_KEY:}
   audit:
@@ -38,3 +54,8 @@ alerts:
   mail:
     # Tiempo maximo para conectar, leer y escribir con el servidor SMTP.
     timeout-ms: ${ALERTS_MAIL_TIMEOUT_MS:10000}
+
+# Claves obligatorias (HU-23, AS2-163): con true el servicio no arranca sin sus claves ni con la
+# contrasena de ejemplo. El stack Docker lo activa; en desarrollo se usan claves temporales.
+app:
+  require-secrets: ${APP_REQUIRE_SECRETS:false}

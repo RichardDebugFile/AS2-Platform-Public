@@ -24,7 +24,7 @@ export default function SessionGuard() {
                 open
                 title={
                     <span>
-                        <LogoutOutlined style={{ marginRight: 8, color: "#dc2626" }} />
+                        <LogoutOutlined style={{ marginRight: 8, color: "var(--as2-status-error-text)" }} />
                         {t(`ended.title.${ending.reason}`)}
                     </span>
                 }
@@ -68,7 +68,7 @@ export default function SessionGuard() {
                 open={idleOpen}
                 title={
                     <span>
-                        <ClockCircleOutlined style={{ marginRight: 8, color: "#d97706" }} />
+                        <ClockCircleOutlined style={{ marginRight: 8, color: "var(--as2-status-warning-text)" }} />
                         {t("idle.title")}
                     </span>
                 }
@@ -98,7 +98,7 @@ export default function SessionGuard() {
                 open={maxOpen}
                 title={
                     <span>
-                        <ClockCircleOutlined style={{ marginRight: 8, color: "#dc2626" }} />
+                        <ClockCircleOutlined style={{ marginRight: 8, color: "var(--as2-status-error-text)" }} />
                         {t("max.title")}
                     </span>
                 }

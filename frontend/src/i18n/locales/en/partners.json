@@ -1,11 +1,15 @@
 {
   "title": "Trading partners",
   "list": {
+    "more": "More actions for {{name}}",
     "search": "Search by identifier or name",
     "new": "New partner",
     "active": "Active",
     "inactive": "Deactivated",
     "empty": "No partners registered",
+    "emptyInactive": "There are no deactivated partners",
+    "noMatch": "No partner matches \"{{query}}\"",
+    "clearSearch": "Clear the search",
     "columns": {
       "as2Name": "AS2 identifier",
       "partnerName": "Name",
@@ -37,6 +41,9 @@
     "INTERNAL": "Internal"
   },
   "drawer": {
+    "pending": "Unsaved changes",
+    "willSave": "Will save: {{tabs}}",
+    "noChanges": "No changes to save",
     "newTitle": "New partner",
     "editTitle": "Partner {{name}}",
     "viewTitle": "Partner {{name}} (read only)",
@@ -61,6 +68,8 @@
     }
   },
   "form": {
+    "mdnElsewhere": "MDN delivery: {{mode}}. It is set in the MDN tab.",
+    "mdnGoTo": "Go to MDN",
     "required": "Required field",
     "invalidEmail": "Invalid email",
     "as2Name": "AS2 identifier",
@@ -114,8 +123,7 @@
     "parserProfile": "Parser profile",
     "receiptType": "Receipt type",
     "deliveryMode": "Delivery",
-    "asyncMdnUrl": "Asynchronous MDN URL (https)",
-    "saveSection": "Save this tab"
+    "asyncMdnUrl": "Asynchronous MDN URL (https)"
   },
   "options": {
     "SYNC": "Synchronous",
@@ -176,8 +184,8 @@
     "linked": "Folders linked with the ERP",
     "adminOnly": "Only an administrator can link.",
     "productionTitle": "Production",
-    "productionOffHelp": "Enabling production creates the Incoming_queue folder and the ERP starts receiving the partner's new documents.",
-    "productionOnHelp": "The ERP receives new documents in Incoming_queue. Disabling stops new deliveries; what was already delivered is kept.",
+    "productionOffHelp": "Once production is enabled, the ERP starts receiving the partner's new documents in its inbox folder (Incoming_queue).",
+    "productionOnHelp": "The ERP receives the partner's new documents in its inbox folder (Incoming_queue). Disabling stops new deliveries; what was already delivered is kept.",
     "activateProduction": "Enable production",
     "deactivateProduction": "Disable production",
     "productionOn": "Production enabled",

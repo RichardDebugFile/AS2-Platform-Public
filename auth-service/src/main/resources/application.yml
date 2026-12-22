@@ -69,3 +69,8 @@ logging:
   pattern:
     # traceId en cada linea (lo pone TraceContextFilter) para seguir una peticion entre servicios
     level: "%5p [%X{traceId:-}]"
+
+# Claves obligatorias (HU-23, AS2-163): con true el servicio no arranca sin sus claves ni con la
+# contrasena de ejemplo. El stack Docker lo activa; en desarrollo se usan claves temporales.
+app:
+  require-secrets: ${APP_REQUIRE_SECRETS:false}
