@@ -18,12 +18,21 @@ export const NEW_PARTNER: Partial<PartnerInput> = {
     alertOnFailure: true,
 };
 
-/** Pestana de cada campo del socio que puede fallar la validacion (el resto esta en "general"). */
-export const FIELD_TAB: Record<string, string> = {
-    serverAddress: "connection",
-    port: "connection",
-    mdnReceiptUrl: "security",
-};
+/**
+ * Pestana de cada campo del socio fuera de "general": lleva a la pestana con el error de validacion y
+ * marca las pestanas con cambios sin guardar (AS2-149, H02).
+ */
+export const FIELD_TAB: Record<string, string> = Object.fromEntries([
+    ...["transportType", "serverAddress", "port", "path", "basicAuthUsername", "basicAuthPassword"].map((f) => [f, "connection"]),
+    ...["connectionTimeoutSeconds", "readTimeoutSeconds", "maxRetryAttempts", "retryBackoffMs"].map((f) => [f, "connection"]),
+    ...["signingAlgorithm", "encryptionAlgorithm", "micAlgorithm", "mdnMode", "mdnReceiptUrl"].map((f) => [f, "security"]),
+    ...["compressionEnabled", "requestMdn", "requestSignedMdn", "validateCertificate", "validateSignature", "validateMic"].map(
+        (f) => [f, "security"],
+    ),
+]);
+
+/** Pestanas de la ficha que guarda el formulario del socio (el resto son configuraciones aparte). */
+export const PARTNER_TABS = ["general", "connection", "security"] as const;
 
 /** Direccion AS2 que resulta de protocolo, servidor, puerto y ruta (como la arma el servicio). */
 export function endpointPreview(v: Partial<PartnerInput>): string {

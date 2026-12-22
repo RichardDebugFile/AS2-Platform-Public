@@ -6,7 +6,7 @@ import CertificatesPanel from "./CertificatesPanel";
 import PartnerDocumentTypesPanel from "./PartnerDocumentTypesPanel";
 import FoldersPanel from "./FoldersPanel";
 import PartnerTestPanel from "./PartnerTestPanel";
-import { FIELD_TAB, NEW_PARTNER, editableFields, endpointPreview } from "./partnerForm";
+import { FIELD_TAB, NEW_PARTNER, PARTNER_TABS, editableFields, endpointPreview } from "./partnerForm";
 import {
     usePartnersStore,
     type AlgorithmItem,
@@ -41,12 +41,17 @@ export default function PartnerDrawer({ partner, readOnly, isAdmin = false, onCl
     const [configError, setConfigError] = useState<string | null>(null);
     const [missingConfigs, setMissingConfigs] = useState<ConfigKind[]>([]);
     const [tab, setTab] = useState("general");
+    /** Pestañas con cambios sin guardar: un solo "Guardar" las guarda todas (AS2-149, H02). */
+    const [dirty, setDirty] = useState<ReadonlySet<string>>(new Set());
+    const touch = (tabs: string[]) =>
+        setDirty((d) => (tabs.every((x) => d.has(x)) ? d : new Set([...d, ...tabs])));
     const values = Form.useWatch([], form) ?? {};
     const sendingMode = Form.useWatch("sendingMode", outgoingForm);
     const archiveMode = Form.useWatch("archiveMode", outgoingForm);
     const mdnDelivery = Form.useWatch("deliveryMode", mdnForm);
 
     const editing = partner !== null;
+    const mdnInTab = editing && !configError && !missingConfigs.includes("mdn");
 
     useEffect(() => {
         void fetchCatalog();
@@ -95,33 +100,72 @@ export default function PartnerDrawer({ partner, readOnly, isAdmin = false, onCl
         });
     };
 
-    const onSubmit = async (v: PartnerInput) => {
-        setSaving(true);
-        // En la edicion se parte del socio guardado: los campos que la pantalla no muestra (p. ej. la
-        // carpeta compartida, HU-09) se reenvian tal cual y no se pierden.
-        const res = editing ? await updatePartner(partner.id, { ...editableFields(partner), ...v }) : await createPartner(v);
-        setSaving(false);
-        if (!res.ok) {
-            void message.error(res.message);
-            return;
+    const configForm = { outgoing: outgoingForm, incoming: incomingForm, mdn: mdnForm } as const;
+    const configKinds = (["outgoing", "incoming", "mdn"] as const).filter((k) => dirty.has(k));
+    const partnerDirty = !editing || PARTNER_TABS.some((x) => dirty.has(x)) || configKinds.includes("mdn");
+
+    /**
+     * Guarda el socio y las configuraciones con cambios. Valida todo antes de enviar y, si algo falla,
+     * lleva a su pestaña. El MDN se guarda también en el socio, para que los dos campos no se contradigan
+     * (AS2-149, H03).
+     */
+    const save = async () => {
+        let v: PartnerInput | undefined;
+        if (partnerDirty) {
+            try {
+                v = await form.validateFields();
+            } catch (e) {
+                const field = (e as { errorFields?: { name: (string | number)[] }[] }).errorFields?.[0]?.name[0];
+                setTab(FIELD_TAB[String(field)] ?? "general");
+                return;
+            }
         }
+        const cfg: Partial<PartnerConfigs> = {};
+        for (const k of configKinds) {
+            try {
+                Object.assign(cfg, { [k]: await configForm[k].validateFields() });
+            } catch {
+                setTab(k);
+                return;
+            }
+        }
+        setSaving(true);
+        if (v) {
+            const input = cfg.mdn ? { ...v, mdnMode: cfg.mdn.deliveryMode, mdnReceiptUrl: cfg.mdn.asyncMdnUrl ?? undefined } : v;
+            const res = editing ? await updatePartner(partner.id, { ...editableFields(partner), ...input }) : await createPartner(input);
+            if (!res.ok) {
+                setSaving(false);
+                void message.error(res.message);
+                return;
+            }
+        }
+        if (partner) {
+            for (const k of configKinds) {
+                const res = await saveConfig(partner.id, k, cfg[k]!);
+                if (!res.ok) {
+                    setSaving(false);
+                    setTab(k);
+                    void message.error(res.message);
+                    return;
+                }
+            }
+        }
+        setSaving(false);
         void message.success(t(editing ? "drawer.saved" : "drawer.created"));
         onClose();
     };
 
-    const onSaveConfig = async <K extends ConfigKind>(kind: K, cfg: PartnerConfigs[K]) => {
-        if (!partner) return;
-        const res = await saveConfig(partner.id, kind, cfg);
-        if (res.ok) void message.success(t("drawer.saved"));
-        else void message.error(res.message);
-    };
-
-    const saveSection = (submit: () => void) =>
-        !readOnly && (
-            <Button type="primary" onClick={submit}>
-                {t("form.saveSection")}
-            </Button>
+    const tabLabel = (key: string, label: string) =>
+        dirty.has(key) ? (
+            <span>
+                {label}
+                <span className="tab-dirty" role="img" aria-label={t("drawer.pending")} title={t("drawer.pending")} />
+            </span>
+        ) : (
+            label
         );
+    const pendingNames = [...dirty].map((k) => t(`drawer.tabs.${k}`));
+
 
     const general = (
         <>
@@ -283,25 +327,43 @@ export default function PartnerDrawer({ partner, readOnly, isAdmin = false, onCl
                 </Col>
             </Row>
             {toggles(["compressionEnabled", "requestMdn", "requestSignedMdn", "validateCertificate", "validateSignature", "validateMic"])}
-            <Row gutter={16}>
-                <Col xs={24} md={8}>
-                    <Form.Item name="mdnMode" label={t("form.mdnMode")}>
-                        <Select options={opt(["SYNC", "ASYNC"])} />
-                    </Form.Item>
-                </Col>
-                {values.mdnMode === "ASYNC" && (
-                    <Col xs={24} md={16}>
-                        <Form.Item name="mdnReceiptUrl" label={t("form.mdnReceiptUrl")} rules={required}>
-                            <Input maxLength={1024} />
+            {/* El MDN se edita en un solo lugar (AS2-149, H03): con la configuración MDN del socio, que es la
+                que usa el motor AS2, aquí solo se muestra; sin ella (alta), se elige aquí. */}
+            {mdnInTab ? (
+                <Alert
+                    type="info"
+                    showIcon
+                    data-testid="mdn-reference"
+                    message={t("form.mdnElsewhere", {
+                        mode: t(`options.${mdnDelivery ?? "SYNC"}`),
+                    })}
+                    action={
+                        <Button size="small" onClick={() => setTab("mdn")}>
+                            {t("form.mdnGoTo")}
+                        </Button>
+                    }
+                />
+            ) : (
+                <Row gutter={16}>
+                    <Col xs={24} md={8}>
+                        <Form.Item name="mdnMode" label={t("form.mdnMode")}>
+                            <Select options={opt(["SYNC", "ASYNC"])} />
                         </Form.Item>
                     </Col>
-                )}
-            </Row>
+                    {values.mdnMode === "ASYNC" && (
+                        <Col xs={24} md={16}>
+                            <Form.Item name="mdnReceiptUrl" label={t("form.mdnReceiptUrl")} rules={required}>
+                                <Input maxLength={1024} />
+                            </Form.Item>
+                        </Col>
+                    )}
+                </Row>
+            )}
         </>
     );
 
     const outgoing = (
-        <Form form={outgoingForm} layout="vertical" disabled={readOnly} onFinish={(v) => void onSaveConfig("outgoing", v)}>
+        <Form form={outgoingForm} name="outgoing" layout="vertical" disabled={readOnly} onValuesChange={() => touch(["outgoing"])}>
             <Form.Item name="localFolder" label={t("form.localFolder")} rules={required}>
                 <Input maxLength={512} />
             </Form.Item>
@@ -364,24 +426,22 @@ export default function PartnerDrawer({ partner, readOnly, isAdmin = false, onCl
                     </Col>
                 )}
             </Row>
-            {saveSection(() => outgoingForm.submit())}
         </Form>
     );
 
     const incoming = (
-        <Form form={incomingForm} layout="vertical" disabled={readOnly} onFinish={(v) => void onSaveConfig("incoming", v)}>
+        <Form form={incomingForm} name="incoming" layout="vertical" disabled={readOnly} onValuesChange={() => touch(["incoming"])}>
             <Form.Item name="incomingFolder" label={t("form.incomingFolder")} rules={required}>
                 <Input maxLength={512} />
             </Form.Item>
             <Form.Item name="parserProfile" label={t("form.parserProfile")}>
                 <Input maxLength={128} />
             </Form.Item>
-            {saveSection(() => incomingForm.submit())}
         </Form>
     );
 
     const mdn = (
-        <Form form={mdnForm} layout="vertical" disabled={readOnly} onFinish={(v) => void onSaveConfig("mdn", v)}>
+        <Form form={mdnForm} name="mdn" layout="vertical" disabled={readOnly} onValuesChange={() => touch(["mdn"])}>
             <Form.Item name="localFolder" label={t("form.localFolder")} rules={required}>
                 <Input maxLength={512} />
             </Form.Item>
@@ -402,20 +462,19 @@ export default function PartnerDrawer({ partner, readOnly, isAdmin = false, onCl
                     <Input maxLength={1024} />
                 </Form.Item>
             )}
-            {saveSection(() => mdnForm.submit())}
         </Form>
     );
 
     const partnerTabs: TabsProps["items"] = [
-        { key: "general", label: t("drawer.tabs.general"), children: general, forceRender: true },
-        { key: "connection", label: t("drawer.tabs.connection"), children: connection, forceRender: true },
-        { key: "security", label: t("drawer.tabs.security"), children: security, forceRender: true },
+        { key: "general", label: tabLabel("general", t("drawer.tabs.general")), children: general, forceRender: true },
+        { key: "connection", label: tabLabel("connection", t("drawer.tabs.connection")), children: connection, forceRender: true },
+        { key: "security", label: tabLabel("security", t("drawer.tabs.security")), children: security, forceRender: true },
     ];
     const configTabs: TabsProps["items"] = editing
         ? [
-              { key: "outgoing", label: t("drawer.tabs.outgoing"), children: outgoing, forceRender: true },
-              { key: "incoming", label: t("drawer.tabs.incoming"), children: incoming, forceRender: true },
-              { key: "mdn", label: t("drawer.tabs.mdn"), children: mdn, forceRender: true },
+              { key: "outgoing", label: tabLabel("outgoing", t("drawer.tabs.outgoing")), children: outgoing, forceRender: true },
+              { key: "incoming", label: tabLabel("incoming", t("drawer.tabs.incoming")), children: incoming, forceRender: true },
+              { key: "mdn", label: tabLabel("mdn", t("drawer.tabs.mdn")), children: mdn, forceRender: true },
               { key: "test", label: t("diagnostics.tab", { ns: "common" }),
                 children: <PartnerTestPanel partner={partner} canEdit={!readOnly} isAdmin={isAdmin} /> },
               {
@@ -447,10 +506,22 @@ export default function PartnerDrawer({ partner, readOnly, isAdmin = false, onCl
             width="min(920px, 100vw)"
             onClose={onClose}
             extra={
-                <Space>
+                <Space wrap>
+                    {!readOnly && editing && (
+                        <Typography.Text type="secondary" data-testid="pending-summary">
+                            {pendingNames.length > 0
+                                ? t("drawer.willSave", { tabs: pendingNames.join(", ") })
+                                : t("drawer.noChanges")}
+                        </Typography.Text>
+                    )}
                     <Button onClick={onClose}>{t("drawer.cancel")}</Button>
                     {!readOnly && (
-                        <Button type="primary" loading={saving} onClick={() => form.submit()}>
+                        <Button
+                            type="primary"
+                            loading={saving}
+                            disabled={editing && dirty.size === 0}
+                            onClick={() => void save()}
+                        >
                             {editing ? t("drawer.save") : t("drawer.create")}
                         </Button>
                     )}
@@ -477,8 +548,9 @@ export default function PartnerDrawer({ partner, readOnly, isAdmin = false, onCl
                 layout="vertical"
                 disabled={readOnly}
                 initialValues={partner ? { ...partner, basicAuthPassword: undefined } : NEW_PARTNER}
-                onFinish={(v) => void onSubmit(v)}
-                onFinishFailed={({ errorFields }) => setTab(FIELD_TAB[String(errorFields[0]?.name[0])] ?? "general")}
+                onValuesChange={(changed: Partial<PartnerInput>) =>
+                    touch(Object.keys(changed).map((f) => FIELD_TAB[f] ?? "general"))
+                }
             >
                 <Tabs activeKey={tab} onChange={setTab} items={[...partnerTabs, ...configTabs]} />
             </Form>

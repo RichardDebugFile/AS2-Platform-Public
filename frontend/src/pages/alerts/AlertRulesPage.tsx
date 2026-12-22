@@ -3,7 +3,9 @@ import { Alert, App, Button, Card, Space, Table, Tabs, Tooltip, Typography } fro
 import type { ColumnsType } from "antd/es/table";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import EmptyState from "../../components/EmptyState";
 import StatusIndicator from "../../components/StatusIndicator";
+import { tableStates } from "../../components/tableStates";
 import { alertsApi, type AlertKind, type AlertRule } from "../../service/alertsApi";
 import { hasAnyRole, useAuthStore } from "../../store/authStore";
 import { formatDateTime } from "../../utils/dateTime";
@@ -44,7 +46,9 @@ export default function AlertRulesPage() {
     const replace = (rule: AlertRule) =>
         setRules((list) => {
             const current = list ?? [];
-            return current.some((r) => r.id === rule.id) ? current.map((r) => (r.id === rule.id ? rule : r)) : [...current, rule];
+            return current.some((r) => r.id === rule.id)
+                ? current.map((r) => (r.id === rule.id ? rule : r))
+                : [...current, rule];
         });
 
     const apply = async (call: Promise<{ ok: true; data: AlertRule } | { ok: false; error: { message: string } }>) => {
@@ -96,8 +100,14 @@ export default function AlertRulesPage() {
                 if (!last) return null;
                 return (
                     <Space direction="vertical" size={0}>
-                        <span>{last.lastRunAt ? formatDateTime(last.lastRunAt, i18n.language) : t("rules.neverRan")}</span>
-                        {r.data?.lastCount != null && <Typography.Text type="secondary">{t("rules.lastCount", { count: r.data.lastCount })}</Typography.Text>}
+                        <span>
+                            {last.lastRunAt ? formatDateTime(last.lastRunAt, i18n.language) : t("rules.neverRan")}
+                        </span>
+                        {r.data?.lastCount != null && (
+                            <Typography.Text type="secondary">
+                                {t("rules.lastCount", { count: r.data.lastCount })}
+                            </Typography.Text>
+                        )}
                         {last.lastError && <Typography.Text type="danger">{last.lastError}</Typography.Text>}
                     </Space>
                 );
@@ -133,16 +143,32 @@ export default function AlertRulesPage() {
             render: (_, r) => (
                 <Space size={4}>
                     <Tooltip title={t("rules.edit")}>
-                        <Button size="small" icon={<EditOutlined />} aria-label={t("rules.editRule", { name: r.name })} onClick={() => setEditing({ kind: r.kind, rule: r })} />
+                        <Button
+                            size="small"
+                            icon={<EditOutlined />}
+                            aria-label={t("rules.editRule", { name: r.name })}
+                            onClick={() => setEditing({ kind: r.kind, rule: r })}
+                        />
                     </Tooltip>
                     {r.kind !== "API" && (
                         <Tooltip title={t("rules.runNow")}>
-                            <Button size="small" icon={<PlayCircleOutlined />} aria-label={t("rules.runNowRule", { name: r.name })} onClick={() => void runNow(r)} />
+                            <Button
+                                size="small"
+                                icon={<PlayCircleOutlined />}
+                                aria-label={t("rules.runNowRule", { name: r.name })}
+                                onClick={() => void runNow(r)}
+                            />
                         </Tooltip>
                     )}
                     {r.kind !== "CERT" && (
                         <Tooltip title={t("rules.delete")}>
-                            <Button size="small" danger icon={<DeleteOutlined />} aria-label={t("rules.deleteRule", { name: r.name })} onClick={() => remove(r)} />
+                            <Button
+                                size="small"
+                                danger
+                                icon={<DeleteOutlined />}
+                                aria-label={t("rules.deleteRule", { name: r.name })}
+                                onClick={() => remove(r)}
+                            />
                         </Tooltip>
                     )}
                 </Space>
@@ -150,7 +176,7 @@ export default function AlertRulesPage() {
         });
     }
 
-    const ofKind = (kind: AlertKind) => (rules ?? []).filter((r) => r.kind === kind);
+    const ofKind = (kind: AlertKind) => (Array.isArray(rules) ? rules : []).filter((r) => r.kind === kind);
 
     return (
         <Card
@@ -178,12 +204,15 @@ export default function AlertRulesPage() {
                                 <Table<AlertRule>
                                     rowKey="id"
                                     size="middle"
-                                    loading={rules === null && !error}
+                                    {...tableStates(
+                                        rules === null && !error,
+                                        ofKind(kind).length,
+                                        <EmptyState message={t(`empty.${kind}`)} />,
+                                    )}
                                     dataSource={ofKind(kind)}
                                     columns={kind === "API" ? columns.filter((c) => c.key !== "lastRun") : columns}
                                     pagination={false}
                                     scroll={{ x: true }}
-                                    locale={{ emptyText: t(`empty.${kind}`) }}
                                 />
                             </Space>
                         ),

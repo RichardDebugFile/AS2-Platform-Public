@@ -180,6 +180,21 @@
       "PROCESSING_FAILED": "Error al procesar",
       "DUPLICATE": "Repetido"
     },
+    "exception": {
+      "cause": "Causa:",
+      "next": "Qué hacer:",
+      "loading": "consultando la bitácora…",
+      "noCause": "la bitácora no registra el detalle.",
+      "audit": "Ver sus eventos en la bitácora",
+      "actions": {
+        "SEND_FAILED": "Compruebe la conexión con el socio en Socios → Prueba y vuelva a enviarlo con \"Enviar a un socio\".",
+        "MDN_FAILED": "Revise con el socio la causa del acuse y los certificados de firma y cifrado de su ficha; luego vuelva a enviarlo.",
+        "VALIDATION_FAILED": "Ábralo en el visor, corrija el segmento señalado y regístrelo de nuevo.",
+        "DELIVERY_FAILED": "Revise la carpeta del socio en Socios → Carpetas; la copia se repite cuando la carpeta vuelve a estar disponible.",
+        "PROCESSING_FAILED": "Revise el estado del sistema y vuelva a registrarlo; si se repite, consulte la bitácora.",
+        "default": "Consulte la bitácora para ver la secuencia completa."
+      }
+    },
     "statusHint": {
       "CREATED": "Guardado en el repositorio, todavía sin enviar.",
       "RECEIVED": "Llegó del socio y quedó guardado en el repositorio.",
@@ -211,7 +226,10 @@
       "size": "Tamaño"
     },
     "empty": "No hay documentos para estos filtros",
+    "emptyNone": "Todavía no hay documentos en el repositorio.",
     "detail": {
+      "more": "Más acciones",
+      "cancel": "Cancelar",
       "title": "Documento {{type}} · {{partner}}",
       "summary": "Resumen",
       "content": "Contenido",
@@ -251,7 +269,7 @@
     "confirm": "Enviar documento"
   },
   "as2Test": {
-    "send": "Enviar por AS2 (prueba)",
+    "send": "Enviar al socio de prueba",
     "title": "Envío AS2 de prueba",
     "help": "El documento se envía al socio de prueba firmado (SHA-256), cifrado (AES-256) y con acuse MDN firmado. No se registra en el repositorio.",
     "delivered": "Entregado: el socio confirmó la recepción con un MDN válido.",

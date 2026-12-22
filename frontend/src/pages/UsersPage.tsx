@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import { useAuthStore } from "../store/authStore";
 import { useUsersStore, type NewUser, type Role, type User } from "../store/usersStore";
 import StatusIndicator from "../components/StatusIndicator";
+import { tableStates } from "../components/tableStates";
 
 const ROLES: Role[] = ["ADMIN", "OPERATOR", "AUDITOR"];
 
@@ -125,7 +126,7 @@ export default function UsersPage() {
                 rowKey="id"
                 columns={columns}
                 dataSource={users}
-                loading={loading}
+                {...tableStates(loading, users.length, undefined)}
                 pagination={{
                     current: pagination.current,
                     pageSize: pagination.pageSize,

@@ -63,7 +63,7 @@ export default function Login() {
             </aside>
             <main className="login-panel">
                 <div className="login-lang">
-                    <LanguageSelector variant="segmented" />
+                    <LanguageSelector />
                 </div>
                 <div className="login-form">
                     <Title level={3} style={{ marginBottom: 4 }}>

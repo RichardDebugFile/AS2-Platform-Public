@@ -1,9 +1,25 @@
 import { CheckOutlined, RedoOutlined } from "@ant-design/icons";
-import { Alert, App, Button, Card, Descriptions, Drawer, Input, Modal, Select, Space, Table, Timeline, Typography } from "antd";
+import {
+    Alert,
+    App,
+    Button,
+    Card,
+    Descriptions,
+    Drawer,
+    Input,
+    Modal,
+    Select,
+    Space,
+    Table,
+    Timeline,
+    Typography,
+} from "antd";
 import type { ColumnsType } from "antd/es/table";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import EmptyState from "../../components/EmptyState";
 import StatusIndicator from "../../components/StatusIndicator";
+import { tableStates } from "../../components/tableStates";
 import {
     alertsApi,
     payloadFields,
@@ -94,7 +110,11 @@ export default function NotificationsPage() {
     );
 
     const columns: ColumnsType<AlertNotification> = [
-        { title: t("notifications.createdAt"), key: "createdAt", render: (_, n) => formatDateTime(n.createdAt, i18n.language) },
+        {
+            title: t("notifications.createdAt"),
+            key: "createdAt",
+            render: (_, n) => formatDateTime(n.createdAt, i18n.language),
+        },
         {
             title: t("rules.severity"),
             key: "severity",
@@ -115,7 +135,11 @@ export default function NotificationsPage() {
             key: "status",
             render: (_, n) => (
                 <Space direction="vertical" size={0}>
-                    <StatusIndicator level={notificationLevel(n.status)} label={t(`notificationStatus.${n.status}`)} hint={n.lastError ?? undefined} />
+                    <StatusIndicator
+                        level={notificationLevel(n.status)}
+                        label={t(`notificationStatus.${n.status}`)}
+                        hint={n.lastError ?? undefined}
+                    />
                     {n.resolvedAt && <Typography.Text type="secondary">{t("notifications.resolved")}</Typography.Text>}
                 </Space>
             ),
@@ -146,11 +170,14 @@ export default function NotificationsPage() {
                 {error && <Alert type="error" showIcon message={t("notifications.loadError", { message: error })} />}
                 <Table<AlertNotification>
                     rowKey="id"
-                    loading={data === null && !error}
+                    {...tableStates(
+                        data === null && !error,
+                        data?.items?.length ?? 0,
+                        <EmptyState message={t("notifications.empty")} />,
+                    )}
                     dataSource={data?.items ?? []}
                     columns={columns}
                     scroll={{ x: true }}
-                    locale={{ emptyText: t("notifications.empty") }}
                     pagination={{
                         current: page + 1,
                         pageSize: PAGE_SIZE,
@@ -160,14 +187,26 @@ export default function NotificationsPage() {
                     }}
                 />
             </Space>
-            <Drawer open={detail !== null} title={detail?.title} width={520} onClose={() => setDetail(null)} extra={detail && actions(detail)}>
+            <Drawer
+                open={detail !== null}
+                title={detail?.title}
+                width={520}
+                onClose={() => setDetail(null)}
+                extra={detail && actions(detail)}
+            >
                 {detail && (
                     <Space direction="vertical" size="large" style={{ width: "100%" }}>
                         <Descriptions column={1} size="small" bordered>
                             <Descriptions.Item label={t("notifications.rule")}>{detail.ruleName}</Descriptions.Item>
-                            <Descriptions.Item label={t("rules.severity")}>{t(`severity.${detail.severity}`)}</Descriptions.Item>
-                            <Descriptions.Item label={t("notifications.status")}>{t(`notificationStatus.${detail.status}`)}</Descriptions.Item>
-                            <Descriptions.Item label={t("notifications.createdAt")}>{formatDateTime(detail.createdAt, i18n.language)}</Descriptions.Item>
+                            <Descriptions.Item label={t("rules.severity")}>
+                                {t(`severity.${detail.severity}`)}
+                            </Descriptions.Item>
+                            <Descriptions.Item label={t("notifications.status")}>
+                                {t(`notificationStatus.${detail.status}`)}
+                            </Descriptions.Item>
+                            <Descriptions.Item label={t("notifications.createdAt")}>
+                                {formatDateTime(detail.createdAt, i18n.language)}
+                            </Descriptions.Item>
                             {detail.acknowledgedBy && detail.acknowledgedAt && (
                                 <Descriptions.Item label={t("notifications.ackBy")}>
                                     {t("notifications.ackByValue", {
@@ -177,7 +216,11 @@ export default function NotificationsPage() {
                                     {detail.ackNote && <div>{detail.ackNote}</div>}
                                 </Descriptions.Item>
                             )}
-                            {detail.lastError && <Descriptions.Item label={t("notifications.lastError")}>{detail.lastError}</Descriptions.Item>}
+                            {detail.lastError && (
+                                <Descriptions.Item label={t("notifications.lastError")}>
+                                    {detail.lastError}
+                                </Descriptions.Item>
+                            )}
                         </Descriptions>
                         <div>
                             <Typography.Title level={5}>{t("notifications.details")}</Typography.Title>
@@ -201,7 +244,9 @@ export default function NotificationsPage() {
                                             <>
                                                 <div>{formatDateTime(a.attemptedAt, i18n.language)}</div>
                                                 <Typography.Text type={a.success ? undefined : "danger"}>
-                                                    {a.success ? t("notifications.attemptOk", { count: a.recipients }) : a.error}
+                                                    {a.success
+                                                        ? t("notifications.attemptOk", { count: a.recipients })
+                                                        : a.error}
                                                 </Typography.Text>
                                             </>
                                         ),
@@ -226,7 +271,14 @@ export default function NotificationsPage() {
                 <Space direction="vertical" style={{ width: "100%" }}>
                     <Typography.Text>{acking?.title}</Typography.Text>
                     <Typography.Text type="secondary">{t("notifications.ackHelp")}</Typography.Text>
-                    <Input.TextArea aria-label={t("notifications.note")} placeholder={t("notifications.note")} maxLength={500} rows={3} value={note} onChange={(e) => setNote(e.target.value)} />
+                    <Input.TextArea
+                        aria-label={t("notifications.note")}
+                        placeholder={t("notifications.note")}
+                        maxLength={500}
+                        rows={3}
+                        value={note}
+                        onChange={(e) => setNote(e.target.value)}
+                    />
                 </Space>
             </Modal>
         </Card>

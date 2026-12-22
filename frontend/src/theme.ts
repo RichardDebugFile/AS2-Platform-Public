@@ -166,8 +166,11 @@ export const color = light;
 export const FONT_FAMILY = "Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif";
 export const FONT_MONO = "'Roboto Mono', ui-monospace, 'Cascadia Mono', Consolas, monospace";
 
-/** Tema de Ant Design para un modo, construido con los tokens anteriores. */
-export function buildTheme(mode: ThemeMode): ThemeConfig {
+/**
+ * Tema de Ant Design para un modo, construido con los tokens anteriores. Las transiciones duran 200 ms
+ * o menos y, con "reducir movimiento" (reducedMotion), se desactivan (HU-25, AS2-148).
+ */
+export function buildTheme(mode: ThemeMode, reducedMotion = false): ThemeConfig {
     const c = colorsFor(mode);
     return {
         algorithm: mode === "dark" ? antdThemeApi.darkAlgorithm : antdThemeApi.defaultAlgorithm,
@@ -199,6 +202,10 @@ export function buildTheme(mode: ThemeMode): ThemeConfig {
             borderRadiusLG: 8,
             controlHeight: 36,
             boxShadowTertiary: mode === "dark" ? "0 1px 2px rgba(0, 0, 0, 0.4)" : "0 1px 2px rgba(16, 24, 40, 0.06)",
+            motion: !reducedMotion,
+            motionDurationFast: "0.1s",
+            motionDurationMid: "0.15s",
+            motionDurationSlow: "0.2s",
         },
         components: {
             Layout: {

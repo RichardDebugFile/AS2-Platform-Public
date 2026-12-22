@@ -479,3 +479,91 @@ body {
 .status-warning { --status-text: var(--as2-status-warning-text); --status-bg: var(--as2-status-warning-bg); --status-border: var(--as2-status-warning-border); }
 .status-error { --status-text: var(--as2-status-error-text); --status-bg: var(--as2-status-error-bg); --status-border: var(--as2-status-error-border); }
 .status-neutral { --status-text: var(--as2-status-neutral-text); --status-bg: var(--as2-status-neutral-bg); --status-border: var(--as2-status-neutral-border); }
+
+/* ---- carga, menú y movimiento (HU-25, AS2-148) ---- */
+.app-drawer .ant-drawer-content,
+.app-drawer .ant-drawer-body {
+    background: var(--as2-color-bg-sidebar);
+}
+.app-sider.ant-layout-sider-collapsed .app-brand {
+    justify-content: center;
+    padding: 0;
+}
+.app-sider .ant-menu-item-divider {
+    border-color: rgba(255, 255, 255, 0.12);
+    margin: var(--as2-spacing-sm) var(--as2-spacing-md);
+}
+/* Entrada suave de cada pantalla: corta (160 ms) y sin desplazamiento grande. */
+.app-page {
+    animation: app-page-in 160ms ease-out;
+}
+@keyframes app-page-in {
+    from {
+        opacity: 0;
+        transform: translateY(4px);
+    }
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+@media (max-width: 767px) {
+    .app-header.ant-layout-header {
+        gap: var(--as2-spacing-md);
+        padding: 0 var(--as2-spacing-lg);
+    }
+    .app-user-text {
+        display: none;
+    }
+    .app-main {
+        padding: var(--as2-spacing-lg) var(--as2-spacing-md) 0;
+    }
+    .app-content {
+        padding: var(--as2-spacing-lg);
+    }
+}
+/* "Reducir movimiento" del sistema: sin animaciones ni transiciones (WCAG 2.3.3). */
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+    }
+}
+
+/* Inicio: franja "Requiere atención" (HU-25, AS2-149, H08). */
+.attention-strip-active.ant-card {
+    border-left: 4px solid var(--as2-status-error-text);
+}
+.attention-link {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--as2-spacing-md);
+}
+
+/* Ficha del socio: punto de "cambios sin guardar" en la pestaña (AS2-149, H02). */
+.tab-dirty {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    margin-left: 6px;
+    border-radius: 50%;
+    background: var(--as2-status-warning-text);
+    vertical-align: middle;
+}
+
+/* Ficha del socio, pestaña Prueba: pasos numerados (AS2-149, H13). */
+.test-steps {
+    display: flex;
+    flex-direction: column;
+    gap: var(--as2-spacing-md);
+    margin: 0;
+    padding-left: var(--as2-spacing-xl);
+}
+.test-steps li > .ant-btn {
+    margin-right: var(--as2-spacing-md);
+}

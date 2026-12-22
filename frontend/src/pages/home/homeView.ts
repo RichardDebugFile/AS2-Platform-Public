@@ -20,3 +20,19 @@ export function kpiValue(unavailable: boolean, value: number | undefined): numbe
 export function x12TypeLabel(code: string, name: string): string {
     return name ? `${code} · ${name}` : code;
 }
+
+/** Periodo anterior de la misma duración, justo antes del rango (AAAA-MM-DD), para comparar las cifras. */
+export function previousPeriod(from: string, to: string): { from: string; to: string } {
+    const day = 86_400_000;
+    const start = Date.parse(`${from}T00:00:00Z`);
+    const end = Date.parse(`${to}T00:00:00Z`);
+    const days = Math.round((end - start) / day) + 1;
+    const iso = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+    return { from: iso(start - days * day), to: iso(start - day) };
+}
+
+/** Diferencia con el periodo anterior; null si falta alguna de las dos cifras. */
+export function variation(current: number | null | undefined, previous: number | null | undefined): number | null {
+    if (current == null || previous == null) return null;
+    return Math.round((current - previous) * 10) / 10;
+}
