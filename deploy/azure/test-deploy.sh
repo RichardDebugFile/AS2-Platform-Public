@@ -79,7 +79,16 @@ done
 docker compose exec -T db psql -v ON_ERROR_STOP=1 -U postgres -d auth \
     -c 'CREATE TABLE deploy_test (id int PRIMARY KEY); INSERT INTO deploy_test VALUES (42);'
 
-bash "$source_dir/deploy-version.sh" "$good"
+if bash -s -- "$good" < "$source_dir/deploy-version.sh" > stdin.log 2>&1; then
+    echo "Se esperaba que el script rechazara ejecutarse por la entrada estándar." >&2
+    exit 1
+fi
+grep -Fq "desde un archivo" stdin.log
+grep -Fxq "AS2_VERSION=$old" .env
+
+# Con la entrada estándar abierta, como al llegar por SSH: ningún paso debe quedarse esperándola.
+bash "$source_dir/deploy-version.sh" "$good" < /dev/zero | tee deploy-good.log
+grep -Fq "Versión $good sana." deploy-good.log
 grep -Fxq "AS2_VERSION=$good" .env
 [[ $(docker inspect --format '{{.Config.Image}}' "$(docker compose ps -q app)") == "as2-platform-services:$good" ]]
 

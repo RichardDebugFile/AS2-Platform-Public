@@ -138,7 +138,17 @@ jobs:
           done
           docker save "as2-platform-services:$VERSION" "as2-platform-console:$VERSION" |
             gzip -1 | "${ssh_vm[@]}" 'bash -o pipefail -c "gzip -dc | docker load"'
-          "${ssh_vm[@]}" "bash -s -- $VERSION" < deploy/azure/deploy-version.sh
+          # El script viaja a un archivo temporal del servidor y se ejecuta desde ahí: por la entrada
+          # estándar, un comando que la lea se tragaría el resto. El despliegue solo cuenta si el script
+          # llega a su mensaje final.
+          # shellcheck disable=SC2016 # Se expande en el servidor, no en el runner.
+          remote='f=$(mktemp) && trap "rm -f -- \"$f\"" EXIT && cat > "$f" && bash "$f" '"$VERSION"
+          "${ssh_vm[@]}" "$remote" < deploy/azure/deploy-version.sh | tee "$RUNNER_TEMP/deploy.out"
+          if ! grep -q "^Versión $VERSION sana\." "$RUNNER_TEMP/deploy.out"; then
+            echo "El script terminó sin confirmar la versión $VERSION." >&2
+            exit 1
+          fi
+          echo "- Versión aplicada en el servidor y sana." >> "$GITHUB_STEP_SUMMARY"
       - name: Comprobar la plataforma desde internet
         env:
           DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}

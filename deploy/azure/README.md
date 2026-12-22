@@ -132,6 +132,21 @@ Configure estos secretos en el entorno `azure`:
 | `DEPLOY_SSH_KEY` | Clave privada dedicada al entorno |
 | `DEPLOY_KNOWN_HOSTS` | Clave pública del host SSH, verificada por administración |
 
+La identidad administrada `id-as2-github-deploy` inicia sesión con una credencial federada cuyo sujeto
+debe coincidir exactamente con el que envía GitHub. GitHub incluye los identificadores numéricos del
+propietario y del repositorio:
+
+```bash
+az identity federated-credential create --name github-entorno-azure \
+    --identity-name id-as2-github-deploy --resource-group rg-as2-platform \
+    --issuer https://token.actions.githubusercontent.com \
+    --subject "repo:RichardDebugFile@123910016/AS2-Platform-Public@1391424326:environment:azure" \
+    --audiences api://AzureADTokenExchange
+```
+
+Si el inicio de sesión falla con `AADSTS700213`, compare el sujeto que muestra el log del paso con el
+de la credencial.
+
 La identidad federada tiene permisos sobre las reglas del NSG del servidor y un rol propio que solo
 permite consultar, encender y desasignar la máquina. Se crea una vez desde el equipo del administrador (en
 Git Bash, con `MSYS_NO_PATHCONV=1`), con el identificador de la aplicación de `AZURE_CLIENT_ID`:
