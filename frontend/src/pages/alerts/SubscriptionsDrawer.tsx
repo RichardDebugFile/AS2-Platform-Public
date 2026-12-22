@@ -3,6 +3,7 @@ import { Alert, App, Button, Drawer, Empty, Input, List, Space, Typography } fro
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { alertsApi, type AlertRule, type Subscription } from "../../service/alertsApi";
+import { looksLikeEmail } from "./alertsView";
 
 interface Props {
     rule: AlertRule | null;
@@ -11,8 +12,6 @@ interface Props {
     /** Avisa cuantos suscriptores quedaron, para actualizar la tabla. */
     onChanged: (ruleId: string, count: number) => void;
 }
-
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /** Correos que reciben los avisos de una regla; ADMIN agrega y quita. Se monta de nuevo por regla (key). */
 export default function SubscriptionsDrawer({ rule, editable, onClose, onChanged }: Readonly<Props>) {
@@ -59,7 +58,7 @@ export default function SubscriptionsDrawer({ rule, editable, onClose, onChanged
         update((items ?? []).filter((x) => x.id !== s.id));
     };
 
-    const valid = EMAIL.test(email.trim());
+    const valid = looksLikeEmail(email.trim());
 
     return (
         <Drawer open title={t("subscriptions.title", { name: rule.name })} onClose={onClose} width={440}>

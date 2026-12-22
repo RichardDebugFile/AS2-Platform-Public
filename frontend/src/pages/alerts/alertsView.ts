@@ -70,3 +70,12 @@ export function parseThresholds(text: string): number[] | null {
 export const SEVERITIES: Severity[] = ["LOW", "MEDIUM", "HIGH", "CRITICAL"];
 
 export const SNOOZE_OPTIONS = [60, 120, 480, 1440] as const;
+
+/** Una sola @, sin espacios y con un punto dentro del dominio; sin expresión regular con retroceso. */
+export function looksLikeEmail(value: string): boolean {
+    const at = value.indexOf("@");
+    if (at < 1 || at !== value.lastIndexOf("@") || /\s/.test(value)) return false;
+    const domain = value.slice(at + 1);
+    const dot = domain.lastIndexOf(".");
+    return dot > 0 && dot < domain.length - 1;
+}
