@@ -11,6 +11,7 @@ import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
@@ -115,14 +116,7 @@ public class SmtpConfigService {
         }
         long start = System.nanoTime();
         try {
-            JavaMailSender sender = senders.create(s);
-            MimeMessage message = sender.createMimeMessage();
-            MimeMessageHelper h = new MimeMessageHelper(message, false, "UTF-8");
-            h.setFrom(s.fromAddress(), s.fromName() != null ? s.fromName() : DEFAULT_FROM_NAME);
-            h.setTo(recipient);
-            h.setSubject(SUBJECT);
-            h.setText(body(actor), false);
-            sender.send(message);
+            deliver(s, new String[] {recipient}, SUBJECT, body(actor));
         } catch (MailAuthenticationException e) {
             throw failed(recipient, actor, s.server(), "el servidor rechazo el usuario o la contrasena", e);
         } catch (MailException | MessagingException | UnsupportedEncodingException e) {
@@ -132,6 +126,51 @@ public class SmtpConfigService {
         audit.publish(new AuditEvent(TEST_SENT, true, actor,
                 "Correo de prueba enviado a " + recipient + " por " + s.server(), Map.of()));
         return new TestEmailResult(true, recipient, s.server(), elapsed);
+    }
+
+    /** Hay un servidor de correo guardado: sin el, los avisos esperan (HU-21). */
+    @Transactional(readOnly = true)
+    public boolean configured() {
+        return repo.existsById(SmtpConfig.SINGLETON_ID);
+    }
+
+    /**
+     * Envia un aviso de una regla con la configuracion guardada (HU-21).
+     *
+     * @throws SmtpNotConfiguredException si no hay servidor configurado
+     * @throws SmtpSendException          si el servidor no acepta el envio, con la causa
+     *
+     * Los dos fallos no marcan para deshacer la transaccion de quien llama: el envio de avisos registra
+     * el intento fallido en esa misma transaccion.
+     */
+    @Transactional(readOnly = true, noRollbackFor = {SmtpNotConfiguredException.class, SmtpSendException.class})
+    public void send(List<String> to, String subject, String text) {
+        SmtpConfig c = repo.findById(SmtpConfig.SINGLETON_ID).orElseThrow(SmtpNotConfiguredException::new);
+        SmtpSettings s;
+        try {
+            s = settings(c);
+        } catch (IllegalStateException e) {
+            throw new SmtpSendException(e.getMessage(), e);
+        }
+        try {
+            deliver(s, to.toArray(String[]::new), subject, text);
+        } catch (MailAuthenticationException e) {
+            throw new SmtpSendException(s.server() + ": el servidor rechazo el usuario o la contrasena", e);
+        } catch (MailException | MessagingException | UnsupportedEncodingException e) {
+            throw new SmtpSendException(s.server() + ": " + cause(e), e);
+        }
+    }
+
+    private void deliver(SmtpSettings s, String[] to, String subject, String text)
+            throws MessagingException, UnsupportedEncodingException {
+        JavaMailSender sender = senders.create(s);
+        MimeMessage message = sender.createMimeMessage();
+        MimeMessageHelper h = new MimeMessageHelper(message, false, "UTF-8");
+        h.setFrom(s.fromAddress(), s.fromName() != null ? s.fromName() : DEFAULT_FROM_NAME);
+        h.setTo(to);
+        h.setSubject(subject);
+        h.setText(text, false);
+        sender.send(message);
     }
 
     private SmtpSettings settings(SmtpConfig c) {

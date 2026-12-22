@@ -1,9 +1,10 @@
 #!/bin/sh
-# Se ejecuta una vez, al crear el volumen de la base (docker-entrypoint-initdb.d), despues de
-# db/init/01-create-databases.sql: cambia la contrasena de cada usuario de servicio por la del .env
-# (el script SQL comun los crea con contrasenas de desarrollo).
+# Se ejecuta al crear el volumen de la base (docker-entrypoint-initdb.d), despues de
+# db/init/01-create-databases.sql y 02-alerts-reader.sql: cambia la contrasena de cada usuario de servicio
+# (y del lector de las reglas DATA, HU-21) por la del .env; los scripts SQL los crean con contrasenas de
+# desarrollo. start.sh y deploy-version.sh lo repiten para las instalaciones existentes.
 set -eu
-for svc in auth partners documents alerts; do
+for svc in auth partners documents alerts alerts_reader; do
     var="$(echo "$svc" | tr '[:lower:]' '[:upper:]')_DB_PASSWORD"
     pass="$(printenv "$var" || true)"
     if [ -n "$pass" ]; then
