@@ -70,15 +70,16 @@ public class EmailChannelSender {
         if (!smtp.configured()) {
             return 0;
         }
-        Integer processed = tx.execute(status -> {
+        int[] processed = {0};
+        tx.executeWithoutResult(status -> {
             List<AlertNotification> batch = notifications.findByStatusOldestFirst(NotificationStatus.PENDING,
                     PageRequest.of(0, BATCH));
             for (AlertNotification n : batch) {
                 deliver(n);
             }
-            return batch.size();
+            processed[0] = batch.size();
         });
-        return processed == null ? 0 : processed;
+        return processed[0];
     }
 
     private void deliver(AlertNotification n) {
