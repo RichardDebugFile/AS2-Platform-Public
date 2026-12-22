@@ -55,6 +55,10 @@ abort_before_start() {
 }
 trap abort_before_start EXIT
 sync_source "$version"
+# Claves que agregan versiones nuevas (p. ej. ALERTS_INGEST_TOKEN): se añaden al .env sin tocar las demás.
+if [[ -x init-env.sh ]]; then
+    ./init-env.sh >/dev/null
+fi
 
 for image in services console; do
     docker image inspect "as2-platform-$image:$previous" >/dev/null

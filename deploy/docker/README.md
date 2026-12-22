@@ -159,8 +159,10 @@ En Git Bash, los comandos manuales que pasan rutas del contenedor a `docker` (po
 
 `.env.example` lista todas las variables, con las de secreto vacías. `init-env.sh` genera el `.env` real.
 El stack arranca auth-service, partners-service y alerts-service con `APP_REQUIRE_SECRETS=true`: sin sus
-claves, o con la contraseña de ejemplo del administrador, el servicio no arranca en lugar de usar claves
-temporales como en desarrollo.
+claves (incluido `ALERTS_INGEST_TOKEN`), o con la contraseña de ejemplo del administrador, el servicio no
+arranca en lugar de usar claves temporales como en desarrollo. `ALERTS_INGEST_TOKEN` y
+`ALERTS_READER_DB_PASSWORD` ya no tienen valor por defecto en `docker-compose.yml`: `init-env.sh` los
+añade a un `.env` existente y `start.sh` lo ejecuta en cada arranque.
 
 | Variable | Uso |
 |---|---|

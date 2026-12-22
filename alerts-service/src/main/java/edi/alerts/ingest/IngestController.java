@@ -24,7 +24,12 @@ public class IngestController {
     private final ApiEventEvaluator evaluator;
     private final byte[] token;
 
-    public IngestController(ApiEventEvaluator evaluator, @Value("${alerts.ingest.token:}") String token) {
+    public IngestController(ApiEventEvaluator evaluator, @Value("${alerts.ingest.token:}") String token,
+            @Value("${app.require-secrets:false}") boolean required) {
+        // Con claves obligatorias (stack Docker) el servicio no arranca sin el token (HU-23, AS2-163).
+        if (required && (token == null || token.isBlank())) {
+            throw new IllegalStateException("ALERTS_INGEST_TOKEN es obligatoria: el servicio no arranca sin ella");
+        }
         this.evaluator = evaluator;
         this.token = token == null ? new byte[0] : token.getBytes(StandardCharsets.UTF_8);
     }
