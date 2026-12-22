@@ -12,6 +12,10 @@ Qué cambia en cada versión y para qué sirve. Escrito para quien administra o 
   aparece al pasar el cursor. Los documentos usan la misma clasificación que el tablero de Inicio.
 - Modo oscuro de la consola (HU-25). Un botón en la cabecera alterna entre modo claro y oscuro; la
   consola recuerda la elección en el navegador y, la primera vez, sigue la preferencia del sistema.
+- En Windows, `start.bat` levanta la plataforma completa en Docker (con OpenAS2 como socio de prueba) y
+  abre `https://localhost`; `stop.bat` la detiene sin borrar datos. El modo desarrollo pasa a
+  `scripts\win\dev-start.bat`, `dev-stop.bat` y `dev-build.bat`, y se quitan los siete lanzadores por
+  servicio que ya no se usaban (AS2-166).
 - Despliegue en una máquina virtual de Azure (HU-22). `deploy/azure` crea la infraestructura, prepara el
   servidor, obtiene y renueva un certificado de Let's Encrypt y apaga la máquina cada noche. `smoke-test.sh` también comprueba un
   servidor con nombre público (`SMOKE_HOST`).
@@ -26,6 +30,10 @@ Qué cambia en cada versión y para qué sirve. Escrito para quien administra o 
 ### Correcciones
 - `init-env.sh` ya no muestra la contraseña del administrador cuando no corre en una terminal, para que no
   quede en los logs del pipeline; sigue disponible en `ADMIN_PASSWORD` del `.env`.
+- En el modo desarrollo de Windows, Estado del sistema e Inicio decían "No se pudo conectar con el
+  servidor" aunque los servicios respondían: el gateway no daba permiso CORS a la consola en sus propios
+  endpoints. Además, `dev-start.bat` compila antes de arrancar si algún servicio quedó con una versión
+  vieja (AS2-166).
 - Cuando una consulta falla, Inicio y Documentos dicen "No se pudo consultar" con un botón para
   reintentar, en lugar de mostrar ceros o "no hay datos" (HU-25).
 - La bitácora traduce los 12 eventos de fallo y de acuses que antes aparecían con su código interno, como

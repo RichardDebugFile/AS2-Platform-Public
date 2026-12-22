@@ -51,7 +51,7 @@ function Assert-Docker {
     } catch {
         $available = $false
     }
-    if (!$available) { throw 'Docker Desktop no responde. Inicialo y vuelve a ejecutar start.bat.' }
+    if (!$available) { throw 'Docker Desktop no responde. Inicialo y vuelve a ejecutar dev-start.bat.' }
 }
 
 function Assert-DatabaseOwner($project) {
@@ -111,6 +111,35 @@ function Initialize-LocalKeys {
     }
 }
 
+# Un JAR que falta o es mas viejo que el codigo de su modulo (o que el pom raiz) arrancaria una version
+# anterior a la de la consola: se compila todo antes de arrancar.
+function Update-Jars {
+    $rootPom = (Get-Item -LiteralPath (Join-Path $root 'pom.xml')).LastWriteTimeUtc
+    $stale = @()
+    foreach ($name in $services.Keys) {
+        $jar = Join-Path $root "$name\target\$name-1.0-SNAPSHOT.jar"
+        if (!(Test-Path -LiteralPath $jar)) { $stale += "$name (falta)"; continue }
+        $built = (Get-Item -LiteralPath $jar).LastWriteTimeUtc
+        $sources = @(Get-Item -LiteralPath (Join-Path $root "$name\pom.xml")) +
+            @(Get-ChildItem -LiteralPath (Join-Path $root "$name\src\main") -Recurse -File)
+        $newest = ($sources | Sort-Object LastWriteTimeUtc -Descending | Select-Object -First 1).LastWriteTimeUtc
+        if ($newest -gt $built -or $rootPom -gt $built) { $stale += $name }
+    }
+    if ($stale.Count -eq 0) { return }
+
+    Write-Host "Compilando: JAR desactualizado o ausente en $($stale -join ', ')..."
+    if (!(Get-Command mvn.cmd -ErrorAction SilentlyContinue)) {
+        throw 'Maven no esta en el PATH. Instala Maven 3.9 o ejecuta scripts\win\dev-build.bat.'
+    }
+    $env:JAVA_HOME = Split-Path -Parent (Split-Path -Parent $env:JAVA)
+    Push-Location -LiteralPath $root
+    try {
+        & mvn.cmd -B -q clean package -DskipTests
+        if ($LASTEXITCODE -ne 0) { throw 'La compilacion fallo. Revisa la salida de Maven.' }
+    } finally { Pop-Location }
+    Write-Host 'Compilacion OK.'
+}
+
 function Start-TrackedProcess($name, $program, $arguments, $directory, $state) {
     $options = @{
         FilePath = $program
@@ -144,7 +173,7 @@ $state = $null
 $rollbackDatabase = $false
 try {
     if ($Action -eq 'stop' -and !(Test-Path -LiteralPath $data)) {
-        Write-Host 'No hay procesos registrados por start.bat para este checkout.'
+        Write-Host 'No hay procesos registrados por dev-start.bat para este checkout.'
         exit 0
     }
     $null = New-Item -ItemType Directory -Path $data -Force
@@ -166,17 +195,14 @@ try {
     Assert-Docker
     if ($previous) {
         foreach ($entry in $previous.processes) {
-            if (Find-Process $entry) { throw 'El entorno ya esta iniciado. Usa stop.bat antes de reiniciarlo.' }
+            if (Find-Process $entry) { throw 'El entorno ya esta iniciado. Usa dev-stop.bat antes de reiniciarlo.' }
         }
     }
     $ports = [Net.NetworkInformation.IPGlobalProperties]::GetIPGlobalProperties().GetActiveTcpListeners().Port
     foreach ($port in @($services.Values) + 5173) {
         if ($port -in $ports) { throw "El puerto $port esta ocupado. Libera ese puerto antes de iniciar." }
     }
-    foreach ($name in $services.Keys) {
-        $jar = Join-Path $root "$name\target\$name-1.0-SNAPSHOT.jar"
-        if (!(Test-Path -LiteralPath $jar)) { throw "Falta el JAR de $name. Ejecuta build.bat primero." }
-    }
+    Update-Jars
 
     $frontend = Join-Path $root 'frontend'
     $node = (Get-Command node.exe).Source
@@ -237,7 +263,8 @@ try {
     $console = Start-TrackedProcess 'frontend' $node 'node_modules/vite/bin/vite.js --host localhost --port 5173 --strictPort --open' $frontend $state
     Wait-Ready $console 'http://localhost:5173'
     Write-Host 'Consola lista en http://localhost:5173. Registros en .local-data\logs.'
-    Write-Host 'Usa stop.bat al terminar.'
+    Write-Host 'Usuario inicial: admin / admin123 (o ADMIN_PASSWORD si lo definiste antes del primer inicio).'
+    Write-Host 'Usa scripts\win\dev-stop.bat al terminar.'
     exit 0
 } catch {
     Write-Host "ERROR: $($_.Exception.Message)"
@@ -247,7 +274,7 @@ try {
             if ($rollbackDatabase) { Stop-Database $state }
             Remove-Item -LiteralPath $stateFile
         } catch {
-            Write-Host "No se completo la detencion. Usa stop.bat. $($_.Exception.Message)"
+            Write-Host "No se completo la detencion. Usa dev-stop.bat. $($_.Exception.Message)"
         }
     }
     exit 1

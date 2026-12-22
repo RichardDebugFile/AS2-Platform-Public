@@ -73,7 +73,9 @@ mvn -B verify                            # compila y prueba el backend
 cd frontend && npm ci && npm test        # frontend
 ```
 
-En Windows: `build.bat` compila, `start.bat` levanta la BD y los 6 servicios, `stop.bat` los detiene.
+En Windows: `start.bat` y `stop.bat` (raíz) levantan y detienen la plataforma completa en Docker;
+`scripts\win\dev-start.bat` levanta la BD y los 6 servicios como JAR (compila si hace falta) y
+`scripts\win\dev-stop.bat` los detiene.
 
 ## Secretos y datos sensibles (gitleaks)
 
