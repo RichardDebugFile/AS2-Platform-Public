@@ -158,6 +158,11 @@ En Git Bash, los comandos manuales que pasan rutas del contenedor a `docker` (po
 ## Variables (`.env`)
 
 `.env.example` lista todas las variables, con las de secreto vacías. `init-env.sh` genera el `.env` real.
+El stack arranca auth-service, partners-service y alerts-service con `APP_REQUIRE_SECRETS=true`: sin sus
+claves (incluido `ALERTS_INGEST_TOKEN`), o con la contraseña de ejemplo del administrador, el servicio no
+arranca en lugar de usar claves temporales como en desarrollo. `ALERTS_INGEST_TOKEN` y
+`ALERTS_READER_DB_PASSWORD` ya no tienen valor por defecto en `docker-compose.yml`: `init-env.sh` los
+añade a un `.env` existente y `start.sh` lo ejecuta en cada arranque.
 
 | Variable | Uso |
 |---|---|
@@ -170,6 +175,7 @@ En Git Bash, los comandos manuales que pasan rutas del contenedor a `docker` (po
 | `ALERTS_INGEST_TOKEN` | Token compartido entre el gateway y alerts-service para informar cada llamada a la API (reglas de alerta por API; se añade a un `.env` existente) |
 | `ALERTS_READER_DB_PASSWORD` | Contraseña de `alerts_reader`, usuario de solo lectura de la base de documentos con el que corren las reglas de datos (se añade a un `.env` existente; `start.sh` crea el usuario si la base ya existía) |
 | `ADMIN_USER`, `ADMIN_PASSWORD`, `ADMIN_EMAIL` | Administrador inicial |
+| `AS2_SPIKE_ENABLED` | Envío de prueba a OpenAS2 desde la consola (por defecto `true`; el servidor de Azure lo apaga) |
 | `BACKUP_INTERVAL_SECONDS`, `BACKUP_RETENTION_DAYS` | Frecuencia y retención del respaldo (opcionales) |
 | `ERP_SHARED_PATH` | Ruta del host donde está montado el recurso compartido del ERP (opcional; por defecto `./shared`) |
 | `AS2_OUR_AS2_ID`, `AS2_MDN_ADDRESS` | Identificador AS2 de la plataforma y dirección para solicitar acuses |

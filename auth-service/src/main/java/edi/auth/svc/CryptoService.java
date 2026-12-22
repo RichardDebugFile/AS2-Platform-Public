@@ -12,6 +12,7 @@ import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
@@ -34,9 +35,23 @@ public class CryptoService {
     private final SecretKey key;
     private final SecureRandom random = new SecureRandom();
 
-    public CryptoService(@Value("${auth.mfa.secret-key:}") String base64Key) {
+    /** Desarrollo y pruebas: sin clave se usa una temporal. */
+    public CryptoService(String base64Key) {
+        this(base64Key, false);
+    }
+
+    /**
+     * Con {@code app.require-secrets=true} (stack Docker, produccion) la clave es obligatoria y el
+     * servicio no arranca sin ella (HU-23, AS2-163).
+     */
+    @Autowired
+    public CryptoService(@Value("${auth.mfa.secret-key:}") String base64Key,
+            @Value("${app.require-secrets:false}") boolean required) {
         byte[] raw;
         if (base64Key == null || base64Key.isBlank()) {
+            if (required) {
+                throw new IllegalStateException("AUTH_MFA_SECRET_KEY es obligatoria: el servicio no arranca sin ella");
+            }
             log.warn("Sin AUTH_MFA_SECRET_KEY: se usa una clave temporal (solo desarrollo)");
             raw = new byte[KEY_LEN];
             random.nextBytes(raw);

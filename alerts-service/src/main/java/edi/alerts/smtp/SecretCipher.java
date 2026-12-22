@@ -11,6 +11,7 @@ import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -35,12 +36,26 @@ public class SecretCipher {
     private final SecureRandom random = new SecureRandom();
     private final SecretKey key;
 
-    public SecretCipher(@Value("${alerts.secret-key:}") String base64Key) {
-        this.key = new SecretKeySpec(keyBytes(base64Key, random), "AES");
+    /** Desarrollo y pruebas: sin clave se usa una temporal. */
+    public SecretCipher(String base64Key) {
+        this(base64Key, false);
     }
 
-    private static byte[] keyBytes(String base64Key, SecureRandom random) {
+    /**
+     * Con {@code app.require-secrets=true} (stack Docker, produccion) la clave es obligatoria y el
+     * servicio no arranca sin ella (HU-23, AS2-163).
+     */
+    @Autowired
+    public SecretCipher(@Value("${alerts.secret-key:}") String base64Key,
+            @Value("${app.require-secrets:false}") boolean required) {
+        this.key = new SecretKeySpec(keyBytes(base64Key, required, random), "AES");
+    }
+
+    private static byte[] keyBytes(String base64Key, boolean required, SecureRandom random) {
         if (base64Key == null || base64Key.isBlank()) {
+            if (required) {
+                throw new IllegalStateException("ALERTS_SECRET_KEY es obligatoria: el servicio no arranca sin ella");
+            }
             log.warn("Sin ALERTS_SECRET_KEY: se usa una clave temporal (solo desarrollo)");
             byte[] temporary = new byte[KEY_BYTES];
             random.nextBytes(temporary);

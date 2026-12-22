@@ -13,6 +13,7 @@ import java.security.spec.X509EncodedKeySpec;
 import java.util.Base64;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
@@ -27,9 +28,20 @@ public class KeyService {
 
     private final RSAKey rsaJwk;
 
+    /** Desarrollo y pruebas: sin claves se genera un par temporal. */
+    public KeyService(String privatePem, String publicPem) {
+        this(privatePem, publicPem, false);
+    }
+
+    /** Con {@code app.require-secrets=true} el par RSA es obligatorio (HU-23, AS2-163). */
+    @Autowired
     public KeyService(
             @Value("${auth.rsa.private-pem:}") String privatePem,
-            @Value("${auth.rsa.public-pem:}") String publicPem) {
+            @Value("${auth.rsa.public-pem:}") String publicPem,
+            @Value("${app.require-secrets:false}") boolean required) {
+        if (required && (privatePem == null || privatePem.isBlank())) {
+            throw new IllegalStateException("AUTH_JWT_PRIVATE_KEY_PEM y AUTH_JWT_PUBLIC_KEY_PEM son obligatorias");
+        }
         this.rsaJwk = loadOrGenerate(privatePem, publicPem);
     }
 

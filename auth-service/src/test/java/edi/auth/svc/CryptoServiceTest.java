@@ -68,4 +68,12 @@ class CryptoServiceTest {
 
         assertThat(crypto.decrypt(crypto.encrypt("dev"))).isEqualTo("dev");
     }
+
+    @Test
+    void conClavesObligatorias_sinClave_noArranca() {
+        assertThatThrownBy(() -> new CryptoService("", true))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("AUTH_MFA_SECRET_KEY es obligatoria");
+        assertThat(new CryptoService(randomKey(32), true).encrypt("x")).isNotBlank();
+    }
 }

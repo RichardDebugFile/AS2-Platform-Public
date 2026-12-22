@@ -101,8 +101,11 @@ Al aprobarlo:
 1. Descarga las dos imágenes de GHCR con el token del job.
 2. Si la VM está desasignada, la enciende y espera a que acepte SSH.
 3. Abre el puerto 22 solo para la IPv4 del runner, transfiere las imágenes y ejecuta `deploy-version.sh`:
-   espera la base, respalda las cuatro bases, despliega y, si un servicio no queda sano, vuelve a la versión
-   anterior.
+   lleva el clon `/opt/as2/repo` al commit de las imágenes (así llegan los cambios de `docker-compose.yml`,
+   de los scripts de la base y de `docker-compose.azure.yml`, que copia a `/opt/as2/azure`), espera la base,
+   crea los usuarios nuevos de la base (`db/ensure-roles.sh`), respalda las cuatro bases, despliega y, si un
+   servicio no queda sano, vuelve a la versión y al commit anteriores. El clon debe pertenecer al usuario de
+   despliegue para que git lo acepte.
 4. Comprueba desde internet que HTTP redirige a HTTPS, que la consola responde con un certificado válido y
    que la API exige sesión.
 5. Quita la regla de SSH y, si la VM estaba apagada, la vuelve a desasignar. En la ejecución manual,

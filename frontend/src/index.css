@@ -566,4 +566,15 @@ body {
 }
 .test-steps li > .ant-btn {
     margin-right: var(--as2-spacing-md);
+/* Consola de demostración (HU-23, AS2-164). */
+.demo-banner {
+    position: sticky;
+    top: 0;
+    z-index: 1000;
+    padding: 6px 16px;
+    background: var(--as2-status-warning-bg);
+    color: var(--as2-status-warning-text);
+    border-bottom: 1px solid var(--as2-status-warning-border);
+    font-size: 13px;
+    text-align: center;
 }

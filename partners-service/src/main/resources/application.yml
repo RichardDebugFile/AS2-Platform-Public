@@ -51,3 +51,8 @@ partners:
     # Retiro diario de los certificados caducados que ya tienen reemplazo vigente (HU-11).
     retire-cron: ${PARTNERS_CERT_RETIRE_CRON:0 30 6 * * *}
     zone: ${PARTNERS_CERT_ZONE:America/Guayaquil}
+
+# Claves obligatorias (HU-23, AS2-163): con true el servicio no arranca sin sus claves ni con la
+# contrasena de ejemplo. El stack Docker lo activa; en desarrollo se usan claves temporales.
+app:
+  require-secrets: ${APP_REQUIRE_SECRETS:false}
