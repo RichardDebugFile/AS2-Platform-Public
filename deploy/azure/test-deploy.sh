@@ -18,7 +18,7 @@ cleanup() {
     for version in "$old" "$good" "$bad"; do
         docker image rm "as2-platform-services:$version" "as2-platform-console:$version" >/dev/null 2>&1 || true
     done
-    rm -f -- .env backups/.deploy.lock compose.yaml deploy.log
+    rm -f -- .env backups/.deploy.lock compose.yaml deploy.log deploy-good.log stdin.log
     find "$fixture/backups" -type f -name '*.dump' -delete 2>/dev/null || true
     find "$fixture/backups" -depth -type d -empty -delete 2>/dev/null || true
     cd /
