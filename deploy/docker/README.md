@@ -182,8 +182,11 @@ añade a un `.env` existente y `start.sh` lo ejecuta en cada arranque.
 | `AS2_IDENTITY_DIR`, `AS2_KEYSTORE_PATH` | Directorio local de identidad y ruta del PKCS#12 dentro de `/run/as2-identity` |
 | `AS2_KEY_ALIAS`, `AS2_KEYSTORE_PASSWORD` | Alias y contraseña del PKCS#12 de la plataforma |
 
-Para enviar a socios configurados, coloca el PKCS#12 en `AS2_IDENTITY_DIR` (por defecto
-`./as2-identity`) y configura su ruta dentro del contenedor, por ejemplo
+Para enviar a socios configurados, la plataforma necesita su PKCS#12. `./init-as2-identity.sh --as2-id <ID>
+--org <organización>` lo crea en `AS2_IDENTITY_DIR` (por defecto `./as2-identity`), con una contraseña que
+solo queda en `.env`, y configura `AS2_OUR_AS2_ID`, `AS2_KEYSTORE_PATH`, `AS2_KEY_ALIAS` y
+`AS2_KEYSTORE_PASSWORD`; después, `docker compose up -d as2-adapter`. Un PKCS#12 propio también sirve: se
+coloca en `AS2_IDENTITY_DIR` y se configura su ruta dentro del contenedor, por ejemplo
 `AS2_KEYSTORE_PATH=/run/as2-identity/plataforma.p12`. Carga los certificados de cifrado y firma
 desde la ficha del socio. Si el servidor HTTPS no usa una CA conocida, carga también su certificado
 SSL. Los documentos enviados y sus MDN se consultan en el repositorio de la consola.

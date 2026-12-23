@@ -7,6 +7,10 @@ Qué cambia en cada versión y para qué sirve. Escrito para quien administra o 
 ## Sin publicar
 
 ### Novedades
+- Identidad AS2 de la plataforma (AS2-167). `deploy/docker/init-as2-identity.sh` genera en el servidor la
+  clave y el certificado AS2 (RSA 2048, SHA-256, autofirmado) y deja el `.env` listo, sin que la clave ni su
+  contraseña salgan de la máquina. El Perfil del servidor muestra la huella SHA-256 y descarga el certificado
+  público en `.cer` (DER), `.crt` o `.pem`, según lo que pida el servidor del socio.
 - Alertas y avisos por correo (HU-21). Tres tipos de regla: llamadas a la API que responden con ciertos
   códigos o tardan más de lo indicado (el gateway informa cada llamada; las iguales en la misma hora se
   agrupan), consultas SELECT de solo lectura sobre la base de documentos con su horario, y la vigilancia
