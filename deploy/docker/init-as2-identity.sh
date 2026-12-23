@@ -49,6 +49,12 @@ dir="$(env_value AS2_IDENTITY_DIR)"
 dir="${dir:-./as2-identity}"
 p12="$dir/plataforma.p12"
 mkdir -p "$dir"
+# Docker crea como root la carpeta montada si no existía al arrancar el stack.
+if [ ! -w "$dir" ]; then
+    echo "No se puede escribir en $dir (dueño: $(stat -c %U "$dir" 2>/dev/null || echo desconocido))." >&2
+    echo "Ejecute: sudo chown $(id -un) $dir" >&2
+    exit 1
+fi
 
 if [ -f "$p12" ] && [ "$replace" != true ]; then
     echo "La identidad AS2 ya existe ($p12): se conserva. Use --replace para crear otra."
