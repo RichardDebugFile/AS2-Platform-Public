@@ -2,6 +2,7 @@ import { Alert, Card, Descriptions, Skeleton, Space, Typography } from "antd";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { as2Api, type PresentedCertificate, type ServerProfile } from "../../service/as2Api";
+import { downloadCertificate, groupFingerprint } from "./certificateFormats";
 
 export default function ServerProfilePage() {
     const { t } = useTranslation("common", { keyPrefix: "diagnostics" });
@@ -23,20 +24,20 @@ export default function ServerProfilePage() {
     }, []);
 
     function certificate(cert: PresentedCertificate, name: string) {
-        const download = () => {
-            const url = URL.createObjectURL(new Blob([cert.pem], { type: "application/x-pem-file" }));
-            const link = document.createElement("a");
-            link.href = url;
-            link.download = `${name}.pem`;
-            link.click();
-            URL.revokeObjectURL(url);
-        };
+        const formats: Array<{ ext: string; label: string }> = [
+            { ext: "cer", label: t("downloadCer") },
+            { ext: "crt", label: t("downloadCrt") },
+            { ext: "pem", label: t("downloadPem") },
+        ];
         return <Descriptions bordered size="small" column={1} items={[
             { key: "subject", label: t("subject"), children: cert.subject },
             { key: "issuer", label: t("issuer"), children: cert.issuer },
             { key: "validFrom", label: t("validFrom"), children: new Date(cert.validFrom).toLocaleDateString() },
             { key: "expiry", label: t("expiry"), children: new Date(cert.validTo).toLocaleDateString() },
-            { key: "pem", label: "PEM", children: <Typography.Link onClick={download}>{t("download")}</Typography.Link> },
+            { key: "fingerprint", label: t("fingerprint"), children: <Typography.Text copyable code>{groupFingerprint(cert.fingerprintSha256)}</Typography.Text> },
+            { key: "download", label: t("download"), children: <Space wrap>
+                {formats.map(f => <Typography.Link key={f.ext} onClick={() => downloadCertificate(cert.pem, `${name}.${f.ext}`)}>{f.label}</Typography.Link>)}
+            </Space> },
         ]} />;
     }
 

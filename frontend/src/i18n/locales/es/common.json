@@ -21,7 +21,10 @@
     "uploaded": "Certificado SSL registrado",
     "as2Certificate": "Certificado AS2 público",
     "publicTls": "Certificado TLS público",
-    "download": "Descargar certificado",
+    "download": "Descargar",
+    "downloadCer": ".cer (DER)",
+    "downloadCrt": ".crt (PEM)",
+    "downloadPem": ".pem",
     "problems": {
       "TLS": "Error de certificado TLS. Revisa el certificado presentado por el socio.",
       "DNS": "No se pudo resolver el nombre del socio.",
