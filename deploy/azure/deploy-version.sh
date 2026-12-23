@@ -2,6 +2,15 @@
 set -euo pipefail
 umask 077
 
+# Se ejecuta desde un archivo. Leído por la entrada estándar (bash -s), cualquier comando que también la
+# lea, como docker compose exec o run, consumiría el resto del script y bash terminaría con éxito sin
+# desplegar. Con el script en un archivo, la entrada se cierra para que ningún comando la espere.
+if [[ ! -f ${BASH_SOURCE[0]:-} ]]; then
+    echo "Ejecute deploy-version.sh desde un archivo, no por la entrada estándar." >&2
+    exit 2
+fi
+exec </dev/null
+
 version=${1:-}
 if [[ ! $version =~ ^[0-9a-f]{40}$ ]]; then
     echo "Indique el SHA de 40 caracteres de las imágenes a desplegar." >&2

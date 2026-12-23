@@ -18,7 +18,7 @@ cleanup() {
     for version in "$old" "$good" "$bad"; do
         docker image rm "as2-platform-services:$version" "as2-platform-console:$version" >/dev/null 2>&1 || true
     done
-    rm -f -- .env backups/.deploy.lock compose.yaml deploy.log
+    rm -f -- .env backups/.deploy.lock compose.yaml deploy.log deploy-good.log stdin.log
     find "$fixture/backups" -type f -name '*.dump' -delete 2>/dev/null || true
     find "$fixture/backups" -depth -type d -empty -delete 2>/dev/null || true
     cd /
@@ -79,7 +79,16 @@ done
 docker compose exec -T db psql -v ON_ERROR_STOP=1 -U postgres -d auth \
     -c 'CREATE TABLE deploy_test (id int PRIMARY KEY); INSERT INTO deploy_test VALUES (42);'
 
-bash "$source_dir/deploy-version.sh" "$good"
+if bash -s -- "$good" < "$source_dir/deploy-version.sh" > stdin.log 2>&1; then
+    echo "Se esperaba que el script rechazara ejecutarse por la entrada estándar." >&2
+    exit 1
+fi
+grep -Fq "desde un archivo" stdin.log
+grep -Fxq "AS2_VERSION=$old" .env
+
+# Con la entrada estándar abierta, como al llegar por SSH: ningún paso debe quedarse esperándola.
+bash "$source_dir/deploy-version.sh" "$good" < /dev/zero | tee deploy-good.log
+grep -Fq "Versión $good sana." deploy-good.log
 grep -Fxq "AS2_VERSION=$good" .env
 [[ $(docker inspect --format '{{.Config.Image}}' "$(docker compose ps -q app)") == "as2-platform-services:$good" ]]
 
