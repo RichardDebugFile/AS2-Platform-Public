@@ -17,6 +17,9 @@ Qué cambia en cada versión y para qué sirve. Escrito para quien administra o 
   clave y el certificado AS2 (RSA 2048, SHA-256, autofirmado) y deja el `.env` listo, sin que la clave ni su
   contraseña salgan de la máquina. El Perfil del servidor muestra la huella SHA-256 y descarga el certificado
   público en `.cer` (DER), `.crt` o `.pem`, según lo que pida el servidor del socio.
+- Medición de la disponibilidad (AS2-169). Un workflow programado comprueba cada 5 minutos, desde fuera de
+  Azure, la redirección a HTTPS, la consola y la API, y guarda los resultados para calcular el porcentaje.
+  `KEEP_ON_UNTIL` mantiene el servidor encendido hasta la fecha indicada y después el apagado diario vuelve solo.
 
 ### Al actualizar
 - Los socios que ya tenían un número de reintentos guardado empezarán a usarlo. Revise ese valor en su ficha.

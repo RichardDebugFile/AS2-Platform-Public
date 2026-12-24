@@ -4,16 +4,31 @@
 # Se ejecuta en el servidor con sudo y se puede repetir para cambiar la hora.
 #   sudo ./install-auto-shutdown.sh                                      23:00 de Ecuador
 #   sudo SHUTDOWN_AT="20:00:00 America/Guayaquil" ./install-auto-shutdown.sh
+#   sudo KEEP_ON_UNTIL=2027-01-08 ./install-auto-shutdown.sh             encendida sin parar hasta la noche de ese dia
 #   sudo systemctl disable --now as2-deallocate.timer                    desactiva el apagado
 set -euo pipefail
 [ "$(id -u)" -eq 0 ] || { echo "Ejecute con sudo." >&2; exit 1; }
 SHUTDOWN_AT="${SHUTDOWN_AT:-23:00:00 America/Guayaquil}"
 systemd-analyze calendar "*-*-* $SHUTDOWN_AT" >/dev/null
+KEEP_ON_UNTIL="${KEEP_ON_UNTIL:-}"
+if [ -n "$KEEP_ON_UNTIL" ]; then
+    [ "$(date -d "$KEEP_ON_UNTIL" +%F 2>/dev/null)" = "$KEEP_ON_UNTIL" ] \
+        || { echo "KEEP_ON_UNTIL debe ser una fecha AAAA-MM-DD." >&2; exit 1; }
+    echo "$KEEP_ON_UNTIL" > /etc/as2-keep-on-until
+else
+    rm -f /etc/as2-keep-on-until
+fi
 
 cat > /usr/local/sbin/as2-deallocate <<'SH'
 #!/usr/bin/env bash
 # Desasigna esta maquina con su identidad administrada. Lo instala install-auto-shutdown.sh.
 set -euo pipefail
+# Pausa con fecha de fin (KEEP_ON_UNTIL): al llegar ese dia, el apagado vuelve solo.
+until="$(cat /etc/as2-keep-on-until 2>/dev/null || true)"
+if [[ "$(TZ=America/Guayaquil date +%F)" < "$until" ]]; then
+    echo "El servidor permanece encendido hasta la noche del $until."
+    exit 0
+fi
 metadata="http://169.254.169.254/metadata"
 id="$(curl -fsS --noproxy '*' -H Metadata:true "$metadata/instance/compute/resourceId?api-version=2021-02-01&format=text")"
 token="$(curl -fsS --noproxy '*' -H Metadata:true \
@@ -55,3 +70,4 @@ systemctl daemon-reload
 systemctl enable -q as2-deallocate.timer
 systemctl restart as2-deallocate.timer
 systemctl list-timers as2-deallocate.timer --no-pager | head -2
+if [ -n "$KEEP_ON_UNTIL" ]; then echo "El apagado diario empieza de nuevo la noche del $KEEP_ON_UNTIL."; fi
