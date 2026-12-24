@@ -91,6 +91,7 @@
     "connectionTimeoutSeconds": "Connection timeout (s)",
     "readTimeoutSeconds": "Read timeout (s)",
     "maxRetryAttempts": "Retries",
+    "maxRetryAttemptsHelp": "Only when the partner does not respond or returns a temporary error. Retries stop after 2 minutes at most.",
     "retryBackoffMs": "Wait between retries (ms)",
     "signingAlgorithm": "Signing",
     "encryptionAlgorithm": "Encryption",

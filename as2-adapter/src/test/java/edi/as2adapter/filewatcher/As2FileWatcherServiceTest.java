@@ -111,6 +111,22 @@ class As2FileWatcherServiceTest {
     }
 
     @Test
+    void dejaParaLaProximaRevisionLosArchivosDeUnSocioCaido() throws Exception {
+        put("a.edi", "ISA*documento-completo");
+        put("b.edi", "ISA*documento-completo");
+        when(outbound.sendWatched(eq(PARTNER), any(), anyString())).thenReturn(new OutboundService.Outcome(
+                UUID.randomUUID(), "<856@example.com>", "SEND_FAILED", "QUJD", false, null, "Sin conexión (3 intentos)", 3));
+        poll(0);
+        poll(10);
+        verify(outbound, times(1)).sendWatched(anyString(), any(), anyString());
+        assertThat(files("Outgoing")).hasSize(1);
+        poll(20);
+        verify(outbound, times(2)).sendWatched(anyString(), any(), anyString());
+        assertThat(files("Outgoing")).isEmpty();
+        assertThat(files("Error")).hasSize(4);
+    }
+
+    @Test
     void validaLaSubidaAntesDePublicarlaEnLaCarpetaDelSocio() throws Exception {
         poll(0);
         when(documents.validWatched(any())).thenReturn(true);
@@ -146,6 +162,6 @@ class As2FileWatcherServiceTest {
     }
 
     private static OutboundService.Outcome outcome(String status, String mdn, String reason) {
-        return new OutboundService.Outcome(UUID.randomUUID(), "<856@example.com>", status, "QUJD", true, mdn, reason);
+        return new OutboundService.Outcome(UUID.randomUUID(), "<856@example.com>", status, "QUJD", true, mdn, reason, 1);
     }
 }

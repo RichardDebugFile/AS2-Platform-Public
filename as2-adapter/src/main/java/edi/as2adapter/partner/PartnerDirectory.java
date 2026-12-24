@@ -62,7 +62,8 @@ public class PartnerDirectory {
     public record Partner(UUID id, String as2Name, String partnerAs2Name, String endpointUrl, String signingAlgorithm,
                           String encryptionAlgorithm, String micAlgorithm, Integer connectionTimeoutSeconds,
                           Integer readTimeoutSeconds, boolean requestMdn, boolean requestSignedMdn, String mdnMode,
-                          String mdnReceiptUrl, boolean validateSignature, boolean validateMic, String folderState) {
+                          String mdnReceiptUrl, boolean validateSignature, boolean validateMic, String folderState,
+                          Integer maxRetryAttempts, Integer retryBackoffMs) {
 
         public Partner(UUID id, String as2Name, String partnerAs2Name, String endpointUrl, String signingAlgorithm,
                        String encryptionAlgorithm, String micAlgorithm, Integer connectionTimeoutSeconds,
@@ -70,7 +71,7 @@ public class PartnerDirectory {
                        String mdnReceiptUrl, boolean validateSignature, boolean validateMic) {
             this(id, as2Name, partnerAs2Name, endpointUrl, signingAlgorithm, encryptionAlgorithm, micAlgorithm,
                     connectionTimeoutSeconds, readTimeoutSeconds, requestMdn, requestSignedMdn, mdnMode, mdnReceiptUrl,
-                    validateSignature, validateMic, null);
+                    validateSignature, validateMic, null, null, null);
         }
     }
 

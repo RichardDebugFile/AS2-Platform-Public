@@ -72,10 +72,13 @@ class As2FileWatcherService {
                 var files = storage.outgoing(partner);
                 if (files.isEmpty()) continue;
                 PathMatcher matches = filter(partner);
+                boolean reachable = true;
                 for (Path file : files) {
                     if (!matches.matches(file.getFileName())) continue;
                     activeFiles.add(file);
-                    processCandidate(partner, file, now);
+                    // Si el socio sigue caido tras los reintentos, sus demas archivos esperan a la proxima
+                    // revision para no retrasar los envios de los otros socios.
+                    if (reachable) reachable = processCandidate(partner, file, now);
                 }
             } catch (IOException | RuntimeException e) {
                 log.warn("No se pudo revisar la carpeta Outgoing de {}: {}", partner, e.getMessage());
@@ -103,38 +106,42 @@ class As2FileWatcherService {
         }
     }
 
-    private void processCandidate(String partner, Path file, Instant now) {
+    /** @return {@code false} si se agotaron los reintentos de un envio sin respuesta del socio */
+    private boolean processCandidate(String partner, Path file, Instant now) {
         try {
             var attributes = FileWatcherStorage.attributes(file);
             var stamp = new Stamp(attributes.size(), attributes.lastModifiedTime().toInstant());
             var previous = observed.get(file);
             if (previous == null || !previous.stamp.equals(stamp)) {
                 observed.put(file, new Observation(stamp, now));
-                return;
+                return true;
             }
-            if (!attributes.isRegularFile() || now.isBefore(previous.since.plus(stability))) return;
+            if (!attributes.isRegularFile() || now.isBefore(previous.since.plus(stability))) return true;
             Path claimed = storage.claim(file);
             observed.remove(file);
             String name = file.getFileName().toString();
-            String error = send(partner, claimed, name);
-            var completed = new Completed(partner, name, now, error);
+            Sent sent = send(partner, claimed, name);
+            var completed = new Completed(partner, name, now, sent.error);
             awaitingMove.put(claimed, completed);
             move(claimed, completed);
+            return !sent.exhausted;
         } catch (IOException e) {
             log.warn("No se pudo procesar un archivo de {}: {}", partner, e.getMessage());
+            return true;
         }
     }
 
-    private String send(String partner, Path claimed, String name) {
+    private Sent send(String partner, Path claimed, String name) {
         try {
             byte[] content = storage.read(claimed);
-            if (!hasIsa(content)) return INVALID_X12;
+            if (!hasIsa(content)) return new Sent(INVALID_X12, false);
             var result = outbound.sendWatched(partner, content, name);
-            if ("MDN_RECEIVED".equals(result.status()) && accepted(result.mdnDisposition())) return null;
+            if ("MDN_RECEIVED".equals(result.status()) && accepted(result.mdnDisposition())) return new Sent(null, false);
             String reason = result.reason() == null ? result.status() : result.reason();
-            return result.mdnReceived() ? "MDN rejected: " + reason : reason;
+            return result.mdnReceived() ? new Sent("MDN rejected: " + reason, false)
+                    : new Sent(reason, result.attempts() > 1);
         } catch (IOException | RuntimeException e) {
-            return e.getMessage() == null ? "No se pudo procesar el envío" : e.getMessage();
+            return new Sent(e.getMessage() == null ? "No se pudo procesar el envío" : e.getMessage(), false);
         }
     }
 
@@ -196,6 +203,7 @@ class As2FileWatcherService {
 
     record Status(boolean enabled, String mode, List<String> partners, Instant lastPoll, int pending) {}
 
+    private record Sent(String error, boolean exhausted) {}
     private record Stamp(long bytes, Instant modified) {}
     private record Observation(Stamp stamp, Instant since) {}
     private record Completed(String partner, String name, Instant when, String error) {}

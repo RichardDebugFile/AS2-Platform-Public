@@ -77,7 +77,7 @@ class DiagnosticsControllerTest {
         when(diagnostics.presentedTls("SOCIO")).thenReturn(List.of());
         when(diagnostics.presentedTls("CAIDO")).thenThrow(new IOException("TLS"));
         when(diagnostics.sendTest("SOCIO", "admin", true, true)).thenReturn(new OutboundService.Outcome(
-                UUID.randomUUID(), "<997@example.com>", "MDN_RECEIVED", "QUJD", true, "processed", null));
+                UUID.randomUUID(), "<997@example.com>", "MDN_RECEIVED", "QUJD", true, "processed", null, 1));
         when(diagnostics.sendTest("SIN-MDN", null, false, false)).thenThrow(new IllegalArgumentException("Active el MDN"));
 
         assertThat(TlsPresentation.inspect(URI.create(plain), 100)).isEmpty();

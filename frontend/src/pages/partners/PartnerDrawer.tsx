@@ -276,7 +276,7 @@ export default function PartnerDrawer({ partner, readOnly, isAdmin = false, onCl
                     </Form.Item>
                 </Col>
                 <Col xs={12} md={6}>
-                    <Form.Item name="maxRetryAttempts" label={t("form.maxRetryAttempts")}>
+                    <Form.Item name="maxRetryAttempts" label={t("form.maxRetryAttempts")} extra={t("form.maxRetryAttemptsHelp")}>
                         <InputNumber min={0} max={20} style={{ width: "100%" }} />
                     </Form.Item>
                 </Col>

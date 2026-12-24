@@ -40,14 +40,15 @@ public final class As2Client {
         } catch (SSLHandshakeException e) {
             throw new As2Exception("No se pudo verificar el servidor HTTPS. Cargue el certificado SSL del socio y revise su nombre de servidor.", e);
         } catch (IOException e) {
-            throw new As2Exception("No se pudo conectar con " + url.getHost() + ": " + reason(e), e);
+            throw new TransientAs2Exception("No se pudo conectar con " + url.getHost() + ": " + reason(e), e);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new As2Exception("Envio interrumpido", e);
         }
         Duration elapsed = Duration.ofNanos(System.nanoTime() - start);
         if (res.statusCode() / 100 != 2) {
-            throw new As2Exception("El socio respondio HTTP " + res.statusCode() + " sin MDN");
+            String error = "El socio respondio HTTP " + res.statusCode() + " sin MDN";
+            throw temporary(res.statusCode()) ? new TransientAs2Exception(error) : new As2Exception(error);
         }
         String contentType = res.headers().firstValue("Content-Type").orElse("");
         Mdn mdn = requestMdn && res.body().length != 0 ? readMdn(contentType, res.body(), certificates) : null;
@@ -55,6 +56,11 @@ public final class As2Client {
                 + new String(res.body(), StandardCharsets.ISO_8859_1) : null;
         return new SendResult(message.messageId(), res.statusCode(), message.mic(), mdn, elapsed, message.micAlgorithm(),
                 raw, requestMdn, requireSignature, requireMic);
+    }
+
+    /** Tiempo agotado en el socio, demasiadas peticiones o error suyo: puede funcionar mas tarde. */
+    private static boolean temporary(int status) {
+        return status == 408 || status == 429 || status >= 500;
     }
 
     private static Mdn readMdn(String contentType, byte[] body, List<X509Certificate> certificates) {
