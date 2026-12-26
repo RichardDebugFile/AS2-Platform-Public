@@ -21,6 +21,10 @@ Qué cambia en cada versión y para qué sirve. Escrito para quien administra o 
   Azure, la redirección a HTTPS, la consola y la API, y guarda los resultados para calcular el porcentaje.
   `KEEP_ON_UNTIL` mantiene el servidor encendido hasta la fecha indicada y después el apagado diario vuelve solo.
 
+### Seguridad
+- Spring Boot 4.1.3 en todos los servicios (AS2-170), que corrige la vulnerabilidad crítica CVE-2026-59414. El
+  defecto afecta a los filtros `EndpointRequest` y `PathRequest`, que la plataforma no usa.
+
 ### Al actualizar
 - Los socios que ya tenían un número de reintentos guardado empezarán a usarlo. Revise ese valor en su ficha.
 
