@@ -6,6 +6,8 @@ Qué cambia en cada versión y para qué sirve. Escrito para quien administra o 
 
 ## Sin publicar
 
+## 1.1.0 — 2026-12-26
+
 ### Novedades
 - Reintentos automáticos del envío AS2 (AS2-168). Los campos Reintentos y Espera entre reintentos de la ficha del
   socio ahora se aplican. Se reintenta cuando el socio no responde o devuelve un error temporal (HTTP 408, 429 o

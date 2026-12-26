@@ -247,7 +247,11 @@ services:
         FROM eclipse-temurin:21-jdk-jammy AS builder
         WORKDIR /usr/src/openas2
         COPY . .
-        RUN rm -f Server/dist/* Remote/dist/* Bundle/dist/* && ./mvnw -B -q clean package -DskipTests
+        # Se reintenta porque la descarga de Maven y de las dependencias puede cortarse.
+        RUN rm -f Server/dist/* Remote/dist/* Bundle/dist/* \
+            && (./mvnw -B -q clean package -DskipTests \
+                || (sleep 15 && ./mvnw -B -q clean package -DskipTests) \
+                || (sleep 30 && ./mvnw -B -q clean package -DskipTests))
         RUN mkdir Runtime && cd Runtime && jar xf ../Server/dist/OpenAS2Server-*.zip
         RUN cp start-container.sh Runtime/bin/ && chmod 755 Runtime/bin/*.sh && mv Runtime/config Runtime/config_template
 

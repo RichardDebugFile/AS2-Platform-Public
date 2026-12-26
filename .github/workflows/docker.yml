@@ -43,11 +43,19 @@ jobs:
     env:
       # OpenAS2 como socio de prueba: la coleccion del as2-adapter hace un envio AS2 de punta a punta.
       COMPOSE_PROFILES: demo
+      # Puertos propios: el equipo de GitHub a veces ya tiene ocupado el 443 (AS2-171).
+      PROXY_HTTP_PORT: '18080'
+      PROXY_HTTPS_PORT: '18443'
     defaults:
       run:
         working-directory: deploy/docker
     steps:
       - uses: actions/checkout@v7
+
+      - name: Puertos propios para la prueba
+        run: |
+          ./init-env.sh
+          sed -i "s/^HTTP_PORT=.*/HTTP_PORT=$PROXY_HTTP_PORT/; s/^HTTPS_PORT=.*/HTTPS_PORT=$PROXY_HTTPS_PORT/" .env
 
       # Instalacion en un comando (HU-22, AS2-159) en una maquina limpia con Docker: secretos,
       # imagenes, carpetas, arranque con los servicios sanos y prueba de humo (incluye el envio AS2 a
@@ -56,7 +64,9 @@ jobs:
         id: install
         working-directory: .
         timeout-minutes: 15
-        run: ./install.sh 2>&1 | tee /tmp/install.log
+        run: |
+          set -o pipefail
+          ./install.sh 2>&1 | tee /tmp/install.log
 
       # La contrasena del admin la genera init-env.sh en cada corrida; se enmascara en los logs. De la
       # coleccion de partners se omite "Carpetas" (necesita la carpeta compartida del ERP montada en
@@ -71,7 +81,7 @@ jobs:
           coleccion() {
             echo "::group::$1"
             npx -y newman@6.2.1 run "$1" --insecure --reporters cli \
-              --env-var host=https://localhost --env-var adminUser=admin --env-var "adminPassword=$pw" "${@:2}" \
+              --env-var "host=https://localhost:$PROXY_HTTPS_PORT" --env-var adminUser=admin --env-var "adminPassword=$pw" "${@:2}" \
               || { rc=1; echo "::error title=Newman::$1"; }
             echo "::endgroup::"
           }
