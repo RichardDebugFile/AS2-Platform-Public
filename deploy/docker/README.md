@@ -28,6 +28,13 @@ omite esos documentos para que solo se muevan después de evaluar el MDN.
 | `AS2_FILEWATCHER_POLL_MS` | `10000` |
 | `AS2_FILEWATCHER_STABLE_MS` | `5000` |
 | `AS2_FILEWATCHER_MAX_BYTES` | `10485760` |
+| `AS2_FILEWATCHER_RETRY_LIMIT_MS` | `120000`: tiempo total de un envío automático con reintentos. |
+| `AS2_SEND_RETRY_LIMIT_MS` | `90000`: lo mismo para un envío desde la consola. Debe quedar por debajo de los 120 s que espera el proxy. |
+
+Los reintentos y la espera entre ellos se configuran en la ficha del socio. Solo se reintenta cuando el socio no
+responde o devuelve HTTP 408, 429 o 5xx, siempre con el mismo mensaje (mismo Message-ID). No se reintenta un
+certificado HTTPS no válido, otro error 4xx ni un MDN con error. Cada intento fallido queda en la bitácora. Si un
+socio sigue sin responder tras los reintentos, sus demás archivos esperan a la siguiente revisión de carpetas.
 
 En Socios → Carpetas se consultan contadores, archivos y descargas. ADMIN y OPERATOR pueden
 subir un X12 válido a un socio vigilado. El adaptador comparte la raíz de socios y el montaje

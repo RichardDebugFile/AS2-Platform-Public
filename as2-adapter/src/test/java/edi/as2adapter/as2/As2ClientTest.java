@@ -12,6 +12,8 @@ import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 class As2ClientTest {
 
@@ -66,11 +68,25 @@ class As2ClientTest {
     @Test
     void unaRespuestaHttpDeErrorOSinConexionSeInforma() {
         reply.set("http-500");
-        assertThatThrownBy(this::send).isInstanceOf(As2Exception.class).hasMessageContaining("HTTP 500");
+        assertThatThrownBy(this::send).isInstanceOf(TransientAs2Exception.class).hasMessageContaining("HTTP 500");
 
         server.stop(0);
-        assertThatThrownBy(this::send).isInstanceOf(As2Exception.class).hasMessageContaining("No se pudo conectar")
+        assertThatThrownBy(this::send).isInstanceOf(TransientAs2Exception.class).hasMessageContaining("No se pudo conectar")
                 .message().doesNotEndWith("null");
+    }
+
+    @ParameterizedTest
+    @CsvSource({"400, false", "401, false", "404, false", "408, true", "429, true", "502, true", "503, true"})
+    void soloLosErroresHttpTemporalesSePuedenReintentar(int status, boolean temporary) {
+        server.removeContext("/as2");
+        server.createContext("/as2", exchange -> {
+            exchange.getRequestBody().readAllBytes();
+            exchange.sendResponseHeaders(status, -1);
+            exchange.close();
+        });
+
+        assertThatThrownBy(this::send).isExactlyInstanceOf(temporary ? TransientAs2Exception.class : As2Exception.class)
+                .hasMessage("El socio respondio HTTP " + status + " sin MDN");
     }
 
     @Test

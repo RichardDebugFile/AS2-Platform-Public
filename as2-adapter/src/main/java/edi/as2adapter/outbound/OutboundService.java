@@ -1,7 +1,6 @@
 package edi.as2adapter.outbound;
 
 import edi.as2adapter.as2.As2Client;
-import edi.as2adapter.as2.As2Exception;
 import edi.as2adapter.as2.LocalIdentity;
 import edi.as2adapter.as2.MessageBuilder;
 import edi.as2adapter.as2.OutboundMessage;
@@ -32,6 +31,7 @@ public class OutboundService {
     public static final String X12 = "application/edi-x12";
     private static final String RECEIPT_DELIVERY_OPTION = "Receipt-Delivery-Option";
     private static final String FAILED = "SEND_FAILED";
+    private static final String FAILURE = "FAILURE";
     private static final String MDN_FAILED = "MDN_FAILED";
     private static final String MDN_PENDING = "MDN_PENDING";
     private final PartnerDirectory partners;
@@ -46,6 +46,14 @@ public class OutboundService {
 
     @Value("${AS2_MDN_CALLBACK_URL:}")
     private String receiptCallback = "";
+
+    /** Tiempo total de un envio con reintentos desde la consola: menor que la espera del proxy (120 s). */
+    @Value("${AS2_SEND_RETRY_LIMIT_MS:90000}")
+    private long retryLimit = 90_000;
+
+    /** Igual para el envio automatico, que atiende las carpetas de todos los socios por turno. */
+    @Value("${AS2_FILEWATCHER_RETRY_LIMIT_MS:120000}")
+    private long watchedRetryLimit = 120_000;
 
     public OutboundService(PartnerDirectory partners, PartnerCertificates certificates, PartnerTls tls,
                            LocalIdentity identity, As2Documents documents, AuditClient audit) {
@@ -95,8 +103,8 @@ public class OutboundService {
                 receipt.requested(), receipt.signed());
         var request = new MessageBuilder.Request(identity.as2Id(), to, identity.receiptAddress(),
                 content, X12, fileName, identity.get(), recipients.getFirst());
-        OutboundMessage message = builder.build(request, options);
-        if (receipt.asynchronous()) message = withCallback(message);
+        OutboundMessage built = builder.build(request, options);
+        OutboundMessage message = receipt.asynchronous() ? withCallback(built) : built;
         var headers = Map.of(
                 "Message-ID", message.messageId(), "AS2-From", identity.as2Id(), "AS2-To", to,
                 "X-MIC", message.mic(), "X-MIC-Algorithm", message.micAlgorithm(),
@@ -106,19 +114,21 @@ public class OutboundService {
 
         if (stored.duplicate() || !"CREATED".equals(stored.document().status())) {
             return new Outcome(stored.document().id(), message.messageId(), stored.document().status(),
-                    message.mic(), false, null, "El documento no superó la validación X12 del repositorio");
+                    message.mic(), false, null, "El documento no superó la validación X12 del repositorio", 0);
         }
-        SendResult result;
         if (receipt.asynchronous()) documents.complete(stored.document().id(), new As2Documents.Result(MDN_PENDING, null, null));
-        try {
-            result = transmit(partner, target, message, options, signers, instant, watched || partner.validateMic());
-        } catch (As2Exception e) {
-            return complete(partner.as2Name(), stored.document().id(), message, null, e.getMessage());
+        // Cada reintento repite el mismo mensaje, con su Message-ID y su MIC, para que el socio reconozca un duplicado.
+        var transmission = new Transmission(target, message, options, signers, instant, watched || partner.validateMic());
+        var delivery = SendRetries.of(partner.maxRetryAttempts(), partner.retryBackoffMs(),
+                        watched ? watchedRetryLimit : retryLimit)
+                .run(limit -> transmit(partner, transmission, limit),
+                        (number, reason) -> audit.publish(new AuditEvent("DOCUMENT_SEND_RETRY", FAILURE,
+                                partner.as2Name(), message.messageId(), "Intento " + number + " fallido: " + reason)));
+        if (receipt.asynchronous() && delivery.error() == null) {
+            return new Outcome(stored.document().id(), message.messageId(), MDN_PENDING, message.mic(), false, null, null,
+                    delivery.attempts());
         }
-        if (receipt.asynchronous()) {
-            return new Outcome(stored.document().id(), message.messageId(), MDN_PENDING, message.mic(), false, null, null);
-        }
-        return complete(partner.as2Name(), stored.document().id(), message, result, result.rejection());
+        return complete(partner.as2Name(), stored.document().id(), message, delivery);
     }
 
     private static ReceiptPolicy receiptPolicy(Agreement agreement, boolean watched) {
@@ -162,35 +172,53 @@ public class OutboundService {
                 message.micAlgorithm());
     }
 
-    private SendResult transmit(Partner partner, URI target, OutboundMessage message, MessageBuilder.Options options,
-                                List<X509Certificate> signers, Instant instant, boolean validateMic) {
+    private SendResult transmit(Partner partner, Transmission sending, Duration limit) {
+        URI target = sending.target();
         List<X509Certificate> tlsCertificates = "https".equalsIgnoreCase(target.getScheme())
-                ? PartnerCertificates.current(partners.certificates(partner.id(), "SSL"), instant) : List.of();
-        boolean synchronousReceipt = options.requestMdn() && !message.httpHeaders().containsKey(RECEIPT_DELIVERY_OPTION);
-        try (var http = tls.client(partner.id(), target, timeout(partner.connectionTimeoutSeconds(), 10), tlsCertificates)) {
-            return new As2Client(http, timeout(partner.readTimeoutSeconds(), 60))
-                    .send(target, message, signers, synchronousReceipt, options.signedMdn(), validateMic);
+                ? PartnerCertificates.current(partners.certificates(partner.id(), "SSL"), sending.instant()) : List.of();
+        boolean synchronousReceipt = sending.options().requestMdn()
+                && !sending.message().httpHeaders().containsKey(RECEIPT_DELIVERY_OPTION);
+        var connection = shortest(timeout(partner.connectionTimeoutSeconds(), 10), limit);
+        try (var http = tls.client(partner.id(), target, connection, tlsCertificates)) {
+            return new As2Client(http, shortest(timeout(partner.readTimeoutSeconds(), 60), limit))
+                    .send(target, sending.message(), sending.signers(), synchronousReceipt,
+                            sending.options().signedMdn(), sending.validateMic());
         }
     }
 
-    private Outcome complete(String partner, UUID documentId, OutboundMessage message, SendResult result, String error) {
+    private static Duration shortest(Duration configured, Duration limit) {
+        return limit == null || configured.compareTo(limit) <= 0 ? configured : limit;
+    }
+
+    private record Transmission(URI target, OutboundMessage message, MessageBuilder.Options options,
+                                List<X509Certificate> signers, Instant instant, boolean validateMic) {}
+
+    private Outcome complete(String partner, UUID documentId, OutboundMessage message, SendRetries.Delivery delivery) {
+        SendResult result = delivery.result();
+        String error = result == null ? delivery.error() : result.rejection();
         var mdn = result == null ? null : result.mdn();
         String status = mdn == null ? "DELIVERED" : "MDN_RECEIVED";
         boolean badMic = result != null && result.micRejected();
         if (error != null) status = badMic ? MDN_FAILED : FAILED;
-        As2Documents.Receipt receipt = null;
-        if (mdn != null && mdn.disposition() != null) {
-            Boolean signatureValid = mdn.signed() ? mdn.signatureValid() : null;
-            receipt = new As2Documents.Receipt(mdn.disposition(), mdn.receivedContentMic(), result.micMatches(),
-                    signatureValid, result.rawMdn());
-        }
-        documents.complete(documentId, new As2Documents.Result(status, error, receipt));
-        if (badMic) audit.publish(new AuditEvent("MDN_MIC_MISMATCH", "FAILURE", partner, message.messageId(), error));
+        documents.complete(documentId, new As2Documents.Result(status, error, receipt(result)));
+        if (badMic) audit.publish(new AuditEvent("MDN_MIC_MISMATCH", FAILURE, partner, message.messageId(), error));
         audit.publish(new AuditEvent(error == null ? "DOCUMENT_SENT" : "DOCUMENT_SEND_FAILED",
-                error == null ? "SUCCESS" : "FAILURE", partner, message.messageId(),
-                error == null ? "Envío AS2 confirmado" : error));
+                error == null ? "SUCCESS" : FAILURE, partner, message.messageId(),
+                error == null ? confirmation(delivery.attempts()) : error));
         return new Outcome(documentId, message.messageId(), status, message.mic(), mdn != null,
-                mdn == null ? null : mdn.disposition(), error);
+                mdn == null ? null : mdn.disposition(), error, delivery.attempts());
+    }
+
+    private static As2Documents.Receipt receipt(SendResult result) {
+        var mdn = result == null ? null : result.mdn();
+        if (mdn == null || mdn.disposition() == null) return null;
+        Boolean signatureValid = mdn.signed() ? mdn.signatureValid() : null;
+        return new As2Documents.Receipt(mdn.disposition(), mdn.receivedContentMic(), result.micMatches(),
+                signatureValid, result.rawMdn());
+    }
+
+    private static String confirmation(int attempts) {
+        return attempts == 1 ? "Envío AS2 confirmado" : "Envío AS2 confirmado tras " + attempts + " intentos";
     }
 
     public static URI endpoint(String value) {
@@ -211,6 +239,7 @@ public class OutboundService {
         return Duration.ofSeconds(value == null ? fallback : value);
     }
 
+    /** {@code attempts}: intentos de transmision, o 0 si el documento no llego a enviarse. */
     public record Outcome(UUID documentId, String messageId, String status, String mic, boolean mdnReceived,
-                          String mdnDisposition, String reason) {}
+                          String mdnDisposition, String reason, int attempts) {}
 }

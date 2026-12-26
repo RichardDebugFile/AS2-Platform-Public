@@ -8,6 +8,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpsConfigurator;
 import com.sun.net.httpserver.HttpServer;
 import com.sun.net.httpserver.HttpsServer;
@@ -21,13 +22,20 @@ import edi.as2adapter.documents.As2Documents;
 import edi.as2adapter.partner.PartnerCertificates;
 import edi.as2adapter.partner.PartnerDirectory;
 import edi.as2adapter.partner.PartnerTls;
+import java.io.IOException;
 import java.net.InetSocketAddress;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.security.KeyStore;
 import java.security.cert.X509Certificate;
+import java.util.Arrays;
 import java.util.Base64;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicReference;
 import javax.net.ssl.KeyManagerFactory;
 import javax.net.ssl.SSLContext;
@@ -131,9 +139,101 @@ class OutboundServiceTest {
         }
     }
 
+    @Test
+    void reintentaElMismoMensajeHastaQueElSocioResponde() throws Exception {
+        var attempts = new CopyOnWriteArrayList<String>();
+        var peer = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        var answering = SimulatedPartner.start(PEER, LOCAL.certificate(), new AtomicReference<>("processed"),
+                new AtomicReference<>());
+        try {
+            // Dos fallos temporales y luego la respuesta real del socio.
+            peer.createContext("/as2", exchange -> {
+                byte[] body = exchange.getRequestBody().readAllBytes();
+                attempts.add(exchange.getRequestHeaders().getFirst("Message-ID") + " " + Arrays.hashCode(body));
+                if (attempts.size() < 3) {
+                    exchange.sendResponseHeaders(503, -1);
+                    exchange.close();
+                    return;
+                }
+                forward(exchange, body, answering.getAddress().getPort());
+            });
+            peer.start();
+            target("http://127.0.0.1:" + peer.getAddress().getPort() + "/as2", true, 3, 10);
+
+            var result = service.send("SOCIO", X12, "orden.edi", "operador");
+
+            assertThat(result.status()).isEqualTo("MDN_RECEIVED");
+            assertThat(result.attempts()).isEqualTo(3);
+            assertThat(attempts).hasSize(3);
+            assertThat(attempts.stream().distinct()).as("mismo Message-ID y contenido").hasSize(1);
+            verify(audit).publish(new AuditEvent("DOCUMENT_SEND_RETRY", "FAILURE", "SOCIO", result.messageId(),
+                    "Intento 1 fallido: El socio respondio HTTP 503 sin MDN"));
+            verify(audit).publish(new AuditEvent("DOCUMENT_SENT", "SUCCESS", "SOCIO", result.messageId(),
+                    "Envío AS2 confirmado tras 3 intentos"));
+        } finally {
+            peer.stop(0);
+            answering.stop(0);
+        }
+    }
+
+    @Test
+    void agotaLosReintentosYGuardaElUltimoMotivo() throws Exception {
+        var peer = SimulatedPartner.start(PEER, LOCAL.certificate(), new AtomicReference<>("http-500"),
+                new AtomicReference<>());
+        try {
+            target("http://127.0.0.1:" + peer.getAddress().getPort() + "/as2", true, 2, 0);
+
+            var result = service.send("SOCIO", X12, "orden.edi", "operador");
+
+            assertThat(result.status()).isEqualTo("SEND_FAILED");
+            assertThat(result.attempts()).isEqualTo(3);
+            assertThat(result.reason()).isEqualTo("El socio respondio HTTP 500 sin MDN (3 intentos)");
+            verify(documents).complete(documentId, new As2Documents.Result("SEND_FAILED", result.reason(), null));
+        } finally {
+            peer.stop(0);
+        }
+    }
+
+    @Test
+    void noReintentaUnMdnConError() throws Exception {
+        var peer = SimulatedPartner.start(PEER, LOCAL.certificate(), new AtomicReference<>("decryption-failed"),
+                new AtomicReference<>());
+        try {
+            target("http://127.0.0.1:" + peer.getAddress().getPort() + "/as2", true, 5, 0);
+
+            var result = service.send("SOCIO", X12, "orden.edi", "operador");
+
+            assertThat(result.status()).isEqualTo("SEND_FAILED");
+            assertThat(result.attempts()).isEqualTo(1);
+        } finally {
+            peer.stop(0);
+        }
+    }
+
+    private static void forward(HttpExchange exchange, byte[] body, int port) throws IOException {
+        var request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/as2"))
+                .POST(HttpRequest.BodyPublishers.ofByteArray(body));
+        for (String header : List.of("Message-ID", "AS2-From", "AS2-To", "Content-Type")) {
+            request.header(header, exchange.getRequestHeaders().getFirst(header));
+        }
+        try (var http = HttpClient.newHttpClient(); exchange) {
+            var response = http.send(request.build(), HttpResponse.BodyHandlers.ofByteArray());
+            exchange.getResponseHeaders().add("Content-Type", response.headers().firstValue("Content-Type").orElseThrow());
+            exchange.sendResponseHeaders(response.statusCode(), response.body().length);
+            exchange.getResponseBody().write(response.body());
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IOException(e);
+        }
+    }
+
     private void target(String url, boolean mdn) {
+        target(url, mdn, null, null);
+    }
+
+    private void target(String url, boolean mdn, Integer retries, Integer waitMillis) {
         var partner = new PartnerDirectory.Partner(partnerId, "SOCIO", null, url, "RSA_SHA256", "AES256", "SHA256",
-                2, 5, mdn, mdn, "SYNC", null, true, true);
+                2, 5, mdn, mdn, "SYNC", null, true, true, null, retries, waitMillis);
         when(partners.find("SOCIO")).thenReturn(new PartnerDirectory.Agreement(partner, null, null));
     }
 
