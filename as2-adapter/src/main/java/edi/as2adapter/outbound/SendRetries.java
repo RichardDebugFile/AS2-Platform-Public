@@ -38,8 +38,7 @@ record SendRetries(int retries, Duration pause, Duration limit) {
             } catch (TransientAs2Exception e) {
                 available = Duration.between(Instant.now(), deadline).minus(pause);
                 if (number > retries || available.compareTo(MINIMUM) < 0) {
-                    return new Delivery(null, number == 1 ? e.getMessage()
-                            : e.getMessage() + " (" + number + " intentos)", number);
+                    return exhausted(e, number);
                 }
                 failed.accept(number, e.getMessage());
                 if (!sleep()) return new Delivery(null, "Envio interrumpido", number);
@@ -47,6 +46,11 @@ record SendRetries(int retries, Duration pause, Duration limit) {
                 return new Delivery(null, e.getMessage(), number);
             }
         }
+    }
+
+    private static Delivery exhausted(TransientAs2Exception last, int attempts) {
+        String error = attempts == 1 ? last.getMessage() : last.getMessage() + " (" + attempts + " intentos)";
+        return new Delivery(null, error, attempts);
     }
 
     private boolean sleep() {

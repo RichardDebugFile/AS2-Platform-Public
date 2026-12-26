@@ -31,6 +31,7 @@ public class OutboundService {
     public static final String X12 = "application/edi-x12";
     private static final String RECEIPT_DELIVERY_OPTION = "Receipt-Delivery-Option";
     private static final String FAILED = "SEND_FAILED";
+    private static final String FAILURE = "FAILURE";
     private static final String MDN_FAILED = "MDN_FAILED";
     private static final String MDN_PENDING = "MDN_PENDING";
     private final PartnerDirectory partners;
@@ -121,7 +122,7 @@ public class OutboundService {
         var delivery = SendRetries.of(partner.maxRetryAttempts(), partner.retryBackoffMs(),
                         watched ? watchedRetryLimit : retryLimit)
                 .run(limit -> transmit(partner, transmission, limit),
-                        (number, reason) -> audit.publish(new AuditEvent("DOCUMENT_SEND_RETRY", "FAILURE",
+                        (number, reason) -> audit.publish(new AuditEvent("DOCUMENT_SEND_RETRY", FAILURE,
                                 partner.as2Name(), message.messageId(), "Intento " + number + " fallido: " + reason)));
         if (receipt.asynchronous() && delivery.error() == null) {
             return new Outcome(stored.document().id(), message.messageId(), MDN_PENDING, message.mic(), false, null, null,
@@ -199,19 +200,21 @@ public class OutboundService {
         String status = mdn == null ? "DELIVERED" : "MDN_RECEIVED";
         boolean badMic = result != null && result.micRejected();
         if (error != null) status = badMic ? MDN_FAILED : FAILED;
-        As2Documents.Receipt receipt = null;
-        if (mdn != null && mdn.disposition() != null) {
-            Boolean signatureValid = mdn.signed() ? mdn.signatureValid() : null;
-            receipt = new As2Documents.Receipt(mdn.disposition(), mdn.receivedContentMic(), result.micMatches(),
-                    signatureValid, result.rawMdn());
-        }
-        documents.complete(documentId, new As2Documents.Result(status, error, receipt));
-        if (badMic) audit.publish(new AuditEvent("MDN_MIC_MISMATCH", "FAILURE", partner, message.messageId(), error));
+        documents.complete(documentId, new As2Documents.Result(status, error, receipt(result)));
+        if (badMic) audit.publish(new AuditEvent("MDN_MIC_MISMATCH", FAILURE, partner, message.messageId(), error));
         audit.publish(new AuditEvent(error == null ? "DOCUMENT_SENT" : "DOCUMENT_SEND_FAILED",
-                error == null ? "SUCCESS" : "FAILURE", partner, message.messageId(),
+                error == null ? "SUCCESS" : FAILURE, partner, message.messageId(),
                 error == null ? confirmation(delivery.attempts()) : error));
         return new Outcome(documentId, message.messageId(), status, message.mic(), mdn != null,
                 mdn == null ? null : mdn.disposition(), error, delivery.attempts());
+    }
+
+    private static As2Documents.Receipt receipt(SendResult result) {
+        var mdn = result == null ? null : result.mdn();
+        if (mdn == null || mdn.disposition() == null) return null;
+        Boolean signatureValid = mdn.signed() ? mdn.signatureValid() : null;
+        return new As2Documents.Receipt(mdn.disposition(), mdn.receivedContentMic(), result.micMatches(),
+                signatureValid, result.rawMdn());
     }
 
     private static String confirmation(int attempts) {
