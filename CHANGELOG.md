@@ -18,6 +18,10 @@ Qué cambia en cada versión y para qué sirve. Escrito para quien administra o 
   contraseña salgan de la máquina. El Perfil del servidor muestra la huella SHA-256 y descarga el certificado
   público en `.cer` (DER), `.crt` o `.pem`, según lo que pida el servidor del socio.
 
+### Seguridad
+- Spring Boot 4.1.3 en todos los servicios (AS2-170), que corrige la vulnerabilidad crítica CVE-2026-59414. El
+  defecto afecta a los filtros `EndpointRequest` y `PathRequest`, que la plataforma no usa.
+
 ### Al actualizar
 - Los socios que ya tenían un número de reintentos guardado empezarán a usarlo. Revise ese valor en su ficha.
 
