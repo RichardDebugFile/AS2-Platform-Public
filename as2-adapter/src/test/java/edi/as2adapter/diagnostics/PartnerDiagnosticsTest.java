@@ -88,7 +88,7 @@ class PartnerDiagnosticsTest {
     @Test
     void usaElNombreLocalCuandoElAcuerdoNoDefineElAs2IdDelSocio() {
         var partner = new PartnerDirectory.Partner(UUID.randomUUID(), "SOCIO", null, "http://socio.example",
-                null, null, null, 2, 3, true, true, "SYNC", null, true, true, "LOCAL");
+                null, null, null, 2, 3, true, true, "SYNC", null, true, true, "LOCAL", null, null);
         var agreement = new PartnerDirectory.Agreement(partner, null, null);
         when(directory.find("SOCIO")).thenReturn(agreement);
         when(identity.as2Id()).thenReturn("PLATAFORMA");
@@ -101,7 +101,7 @@ class PartnerDiagnosticsTest {
     @Test
     void noEnviaEl997CuandoElSocioNoTieneMdnConfiguradoONoExiste() {
         var partner = new PartnerDirectory.Partner(UUID.randomUUID(), "SIN-MDN", "SOCIO", "http://socio.example",
-                null, null, null, 2, 3, false, false, "SYNC", null, true, true, "LOCAL");
+                null, null, null, 2, 3, false, false, "SYNC", null, true, true, "LOCAL", null, null);
         when(directory.find("SIN-MDN")).thenReturn(new PartnerDirectory.Agreement(partner, null, null));
         assertThatThrownBy(() -> diagnostics.sendTest("SIN-MDN", "operador", false, false))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("Active el MDN");
@@ -131,7 +131,7 @@ class PartnerDiagnosticsTest {
 
     private PartnerDirectory.Agreement configure(String url, String state) {
         var partner = new PartnerDirectory.Partner(UUID.randomUUID(), "SOCIO", "ID-SOCIO", url, "RSA_SHA256",
-                "AES256", "SHA256", 2, 3, true, true, "SYNC", null, true, true, state);
+                "AES256", "SHA256", 2, 3, true, true, "SYNC", null, true, true, state, null, null);
         var agreement = new PartnerDirectory.Agreement(partner, null, null);
         when(directory.find("SOCIO")).thenReturn(agreement);
         return agreement;

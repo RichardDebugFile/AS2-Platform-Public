@@ -78,6 +78,7 @@
     "DOCUMENT_TYPE_UPDATED": "Tipo de documento modificado",
     "DOCUMENT_TYPE_DELETED": "Tipo de documento borrado",
     "PARTNER_DOCUMENT_TYPES_UPDATED": "Documentos del socio",
+    "DOCUMENT_SEND_RETRY": "Intento de envío fallido (se reintenta)",
     "DOCUMENT_SEND_FAILED": "Envío fallido",
     "DOCUMENT_RECEIVE_FAILED": "Recepción fallida",
     "DUPLICATE_DETECTED": "Documento repetido descartado",

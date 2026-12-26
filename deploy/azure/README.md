@@ -66,6 +66,41 @@ La imagen de la versión 0.9.0 no incluye la ruta de validación de Let's Encryp
 montar `deploy/docker/nginx/default.conf.template` sobre `/etc/nginx/templates/default.conf.template` en el
 servicio `proxy`, con un archivo compose adicional.
 
+### Identidad AS2 de la plataforma
+
+Para intercambiar con socios reales, la plataforma necesita su propia clave y certificado AS2. Se generan en
+el servidor, con el usuario que despliega, y la clave privada no sale de la máquina:
+
+```bash
+cd /opt/as2/repo/deploy/docker
+./init-as2-identity.sh --as2-id TESIS-AS2-UDLA --org TESIS-AS2-UDLA --country EC --days 730
+docker compose up -d as2-adapter
+```
+
+El script crea `as2-identity/plataforma.p12` (RSA 2048, SHA-256, autofirmado, válido 730 días), guarda su
+contraseña solo en `.env` y configura `AS2_OUR_AS2_ID`, `AS2_KEYSTORE_PATH`, `AS2_KEY_ALIAS` y
+`AS2_KEYSTORE_PASSWORD`. Si la identidad ya existe la conserva; `--replace` la renueva y guarda la anterior
+con la fecha. Guarde una copia del `.p12` y de su contraseña fuera del servidor: sin ellos no se pueden
+descifrar los mensajes que los socios cifren con ese certificado.
+
+En la consola, **Perfil del servidor** muestra el ID AS2, la URL de recepción y la huella SHA-256, y descarga
+el certificado público en `.cer` (DER), `.crt` (PEM) o `.pem`.
+
+### Datos para configurar a un socio
+
+| Dato que pide el servidor del socio | Valor |
+|---|---|
+| AS2 ID de la plataforma (AS2-To de lo que envía el socio) | `AS2_OUR_AS2_ID`, p. ej. `TESIS-AS2-UDLA` |
+| URL de recepción | `https://<nombre público>/as2/receive` (`AS2_PUBLIC_URL`) |
+| Certificado de firma y de cifrado | El mismo: `as2-public.cer` (o `.crt`) del Perfil del servidor |
+| Huella del certificado | La que muestra el Perfil del servidor; confírmela con el socio por otro medio |
+| Firma / cifrado que acepta la plataforma | SHA-256 (también SHA-1, SHA-384, SHA-512) / AES-256-CBC (también AES-128, AES-192, 3DES) |
+| MDN | Firmado, síncrono o asíncrono; para el asíncrono, `AS2_MDN_CALLBACK_URL` |
+| TLS | Certificado de Let's Encrypt del nombre público, emitido por una CA conocida |
+
+En la consola, la ficha del socio recibe su AS2 ID, su URL, sus certificados de firma y cifrado y, si su
+servidor HTTPS no usa una CA conocida, su certificado SSL.
+
 ## 3. Detener y arrancar
 
 Apagar Ubuntu no detiene el cobro de la máquina: hay que desasignarla. El disco y la IP se siguen cobrando. Al
@@ -78,7 +113,17 @@ az vm start -g rg-as2-platform -n vm-as2
 
 `install-auto-shutdown.sh` la desasigna cada día a las 23:00 de Ecuador. `SHUTDOWN_AT` cambia la hora. Para una
 noche concreta, `sudo systemctl stop as2-deallocate.timer` lo suspende hasta el siguiente arranque. Encenderla
-después de esa hora no la apaga de nuevo hasta el día siguiente.
+después de esa hora no la apaga de nuevo hasta el día siguiente. Para dejarla encendida varios días, por ejemplo
+mientras se mide la disponibilidad, `KEEP_ON_UNTIL` indica la noche en que el apagado vuelve solo:
+
+```bash
+sudo KEEP_ON_UNTIL=2027-01-08 /opt/as2/repo/deploy/azure/install-auto-shutdown.sh
+```
+
+**Disponibilidad** (`.github/workflows/uptime.yml`) comprueba desde GitHub cada 5 minutos la redirección a HTTPS,
+la consola y la API. Un fallo se repite a los 20 segundos antes de contarlo, y lo que no se pudo medir se informa
+aparte, no como caída. Necesita el secreto del repositorio `UPTIME_URL` con la dirección pública (`https://...`),
+fuera del entorno `azure` para que no pida aprobación en cada ejecución. El propio workflow indica cómo descargar los resultados y calcular el porcentaje.
 
 Los respaldos quedan en el disco del servidor (`deploy/docker/backups`). Copie los importantes a otro equipo.
 

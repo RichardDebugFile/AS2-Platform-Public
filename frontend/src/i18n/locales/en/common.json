@@ -21,7 +21,10 @@
     "uploaded": "SSL certificate registered",
     "as2Certificate": "Public AS2 certificate",
     "publicTls": "Public TLS certificate",
-    "download": "Download certificate",
+    "download": "Download",
+    "downloadCer": ".cer (DER)",
+    "downloadCrt": ".crt (PEM)",
+    "downloadPem": ".pem",
     "problems": {
       "TLS": "TLS certificate error. Review the certificate presented by the partner.",
       "DNS": "Could not resolve the partner host.",

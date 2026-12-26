@@ -78,6 +78,7 @@
     "DOCUMENT_TYPE_UPDATED": "Document type updated",
     "DOCUMENT_TYPE_DELETED": "Document type deleted",
     "PARTNER_DOCUMENT_TYPES_UPDATED": "Partner documents",
+    "DOCUMENT_SEND_RETRY": "Send attempt failed (retrying)",
     "DOCUMENT_SEND_FAILED": "Send failed",
     "DOCUMENT_RECEIVE_FAILED": "Receive failed",
     "DUPLICATE_DETECTED": "Duplicate document discarded",

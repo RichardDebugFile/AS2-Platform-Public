@@ -108,7 +108,7 @@ it("distingue los errores HTTP del diagnóstico y de la inspección del certific
     expect(await screen.findByText("Carga SSL rechazada")).toBeInTheDocument();
 });
 
-it("muestra y descarga el PEM público de ambos certificados", async () => {
+it("muestra la huella y descarga ambos certificados en .cer, .crt y .pem", async () => {
     const fetch = stubFetch().mockResolvedValueOnce(json(200, { as2Id: "PLATAFORMA", url: "https://as2.example.com/as2/receive", certificate }))
         .mockResolvedValueOnce(json(200, certificate));
     const objectUrl = vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:certificado");
@@ -119,11 +119,15 @@ it("muestra y descarga el PEM público de ambos certificados", async () => {
     expect(await screen.findByText("PLATAFORMA")).toBeInTheDocument();
     expect(screen.getByText("Certificado AS2 público")).toBeInTheDocument();
     expect(screen.getByText("Certificado TLS público")).toBeInTheDocument();
-    const links = screen.getAllByText("Descargar certificado");
-    links.forEach(link => fireEvent.click(link));
-    expect(names).toEqual(["as2-public.pem", "tls-public.pem"]);
-    expect(objectUrl.mock.calls.map(([blob]) => (blob as Blob).type)).toEqual(["application/x-pem-file", "application/x-pem-file"]);
-    expect(revoke).toHaveBeenCalledTimes(2);
+    expect(screen.getAllByText(Array(32).fill("0F").join(":"))).toHaveLength(2);
+    for (const label of [".cer (DER)", ".crt (PEM)", ".pem"]) {
+        screen.getAllByText(label).forEach(link => fireEvent.click(link));
+    }
+    expect(names).toEqual(["as2-public.cer", "tls-public.cer", "as2-public.crt", "tls-public.crt", "as2-public.pem", "tls-public.pem"]);
+    expect(objectUrl.mock.calls.map(([blob]) => (blob as Blob).type)).toEqual([
+        "application/pkix-cert", "application/pkix-cert", "application/x-x509-ca-cert", "application/x-x509-ca-cert",
+        "application/x-pem-file", "application/x-pem-file"]);
+    expect(revoke).toHaveBeenCalledTimes(6);
     expect(fetch.mock.calls.map(([url]) => new URL(url).pathname)).toEqual(["/api/as2/certificate/info", "/api/as2/certificate/tls"]);
 });
 

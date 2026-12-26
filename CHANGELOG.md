@@ -6,6 +6,30 @@ Qué cambia en cada versión y para qué sirve. Escrito para quien administra o 
 
 ## Sin publicar
 
+## 1.1.0 — 2026-12-26
+
+### Novedades
+- Reintentos automáticos del envío AS2 (AS2-168). Los campos Reintentos y Espera entre reintentos de la ficha del
+  socio ahora se aplican. Se reintenta cuando el socio no responde o devuelve un error temporal (HTTP 408, 429 o
+  5xx), siempre con el mismo mensaje para que el socio pueda descartar un duplicado. Un certificado no válido o un
+  acuse con error no se reintentan. El envío desde la consola termina en 90 segundos como máximo y el automático
+  en 120, salvo que el primer intento tarde más por los tiempos configurados en el socio. Cada intento fallido
+  queda en la bitácora.
+- Identidad AS2 de la plataforma (AS2-167). `deploy/docker/init-as2-identity.sh` genera en el servidor la
+  clave y el certificado AS2 (RSA 2048, SHA-256, autofirmado) y deja el `.env` listo, sin que la clave ni su
+  contraseña salgan de la máquina. El Perfil del servidor muestra la huella SHA-256 y descarga el certificado
+  público en `.cer` (DER), `.crt` o `.pem`, según lo que pida el servidor del socio.
+- Medición de la disponibilidad (AS2-169). Un workflow programado comprueba cada 5 minutos, desde fuera de
+  Azure, la redirección a HTTPS, la consola y la API, y guarda los resultados para calcular el porcentaje.
+  `KEEP_ON_UNTIL` mantiene el servidor encendido hasta la fecha indicada y después el apagado diario vuelve solo.
+
+### Seguridad
+- Spring Boot 4.1.3 en todos los servicios (AS2-170), que corrige la vulnerabilidad crítica CVE-2026-59414. El
+  defecto afecta a los filtros `EndpointRequest` y `PathRequest`, que la plataforma no usa.
+
+### Al actualizar
+- Los socios que ya tenían un número de reintentos guardado empezarán a usarlo. Revise ese valor en su ficha.
+
 ## 1.0.1 — 2026-12-22
 
 ### Correcciones

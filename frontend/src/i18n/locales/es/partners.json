@@ -91,6 +91,7 @@
     "connectionTimeoutSeconds": "Tiempo de conexión (s)",
     "readTimeoutSeconds": "Tiempo de lectura (s)",
     "maxRetryAttempts": "Reintentos",
+    "maxRetryAttemptsHelp": "Solo si el socio no responde o devuelve un error temporal. Los reintentos terminan a los 2 minutos como máximo.",
     "retryBackoffMs": "Espera entre reintentos (ms)",
     "signingAlgorithm": "Firma",
     "encryptionAlgorithm": "Cifrado",
