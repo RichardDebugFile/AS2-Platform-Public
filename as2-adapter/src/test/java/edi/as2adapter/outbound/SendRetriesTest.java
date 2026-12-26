@@ -20,7 +20,7 @@ class SendRetriesTest {
 
     @Test
     void sinReintentosConfiguradosHaceUnSoloIntentoYConservaElMotivo() {
-        var delivery = SendRetries.of(null, null, 90_000).run(DOWN, this::record);
+        var delivery = SendRetries.of(null, null, 90_000).run(DOWN, this::note);
 
         assertThat(delivery).isEqualTo(new SendRetries.Delivery(null, "socio caido", 1));
         assertThat(failures).isEmpty();
@@ -30,7 +30,7 @@ class SendRetriesTest {
     void noEsperaSiElReintentoPasaraDelTiempoTotal() {
         long start = System.nanoTime();
 
-        var delivery = SendRetries.of(20, 3_600_000, 90_000).run(DOWN, this::record);
+        var delivery = SendRetries.of(20, 3_600_000, 90_000).run(DOWN, this::note);
 
         assertThat(delivery.attempts()).isEqualTo(1);
         assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofSeconds(5));
@@ -43,7 +43,7 @@ class SendRetriesTest {
         var delivery = SendRetries.of(2, 1, 60_000).run(limit -> {
             limits.add(limit);
             throw new TransientAs2Exception("socio caido");
-        }, this::record);
+        }, this::note);
 
         assertThat(delivery.error()).isEqualTo("socio caido (3 intentos)");
         assertThat(failures).containsExactly("1 socio caido", "2 socio caido");
@@ -57,7 +57,7 @@ class SendRetriesTest {
     void unFalloDefinitivoNoSeReintenta() {
         var delivery = SendRetries.of(5, 0, 90_000).run(_ -> {
             throw new As2Exception("certificado no valido");
-        }, this::record);
+        }, this::note);
 
         assertThat(delivery).isEqualTo(new SendRetries.Delivery(null, "certificado no valido", 1));
     }
@@ -66,13 +66,13 @@ class SendRetriesTest {
     void alDetenerElServicioDejaDeEsperar() {
         Thread.currentThread().interrupt();
 
-        var delivery = SendRetries.of(5, 30_000, 90_000).run(DOWN, this::record);
+        var delivery = SendRetries.of(5, 30_000, 90_000).run(DOWN, this::note);
 
         assertThat(Thread.interrupted()).as("conserva la interrupcion").isTrue();
         assertThat(delivery.error()).isEqualTo("Envio interrumpido");
     }
 
-    private void record(int number, String reason) {
+    private void note(int number, String reason) {
         failures.add(number + " " + reason);
     }
 }
