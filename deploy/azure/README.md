@@ -113,7 +113,17 @@ az vm start -g rg-as2-platform -n vm-as2
 
 `install-auto-shutdown.sh` la desasigna cada día a las 23:00 de Ecuador. `SHUTDOWN_AT` cambia la hora. Para una
 noche concreta, `sudo systemctl stop as2-deallocate.timer` lo suspende hasta el siguiente arranque. Encenderla
-después de esa hora no la apaga de nuevo hasta el día siguiente.
+después de esa hora no la apaga de nuevo hasta el día siguiente. Para dejarla encendida varios días, por ejemplo
+mientras se mide la disponibilidad, `KEEP_ON_UNTIL` indica la noche en que el apagado vuelve solo:
+
+```bash
+sudo KEEP_ON_UNTIL=2027-01-08 /opt/as2/repo/deploy/azure/install-auto-shutdown.sh
+```
+
+**Disponibilidad** (`.github/workflows/uptime.yml`) comprueba desde GitHub cada 5 minutos la redirección a HTTPS,
+la consola y la API. Un fallo se repite a los 20 segundos antes de contarlo, y lo que no se pudo medir se informa
+aparte, no como caída. Necesita el secreto del repositorio `UPTIME_URL` con la dirección pública (`https://...`),
+fuera del entorno `azure` para que no pida aprobación en cada ejecución. El propio workflow indica cómo descargar los resultados y calcular el porcentaje.
 
 Los respaldos quedan en el disco del servidor (`deploy/docker/backups`). Copie los importantes a otro equipo.
 
