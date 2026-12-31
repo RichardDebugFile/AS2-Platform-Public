@@ -69,5 +69,5 @@ UNIT
 systemctl daemon-reload
 systemctl enable -q as2-deallocate.timer
 systemctl restart as2-deallocate.timer
-systemctl list-timers as2-deallocate.timer --no-pager | head -2
+systemctl list-timers as2-deallocate.timer --no-pager | sed -n 1,2p
 if [ -n "$KEEP_ON_UNTIL" ]; then echo "El apagado diario empieza de nuevo la noche del $KEEP_ON_UNTIL."; fi

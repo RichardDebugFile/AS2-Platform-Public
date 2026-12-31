@@ -123,7 +123,9 @@ sudo KEEP_ON_UNTIL=2027-01-08 /opt/as2/repo/deploy/azure/install-auto-shutdown.s
 **Disponibilidad** (`.github/workflows/uptime.yml`) comprueba desde GitHub cada 5 minutos la redirección a HTTPS,
 la consola y la API. Un fallo se repite a los 20 segundos antes de contarlo, y lo que no se pudo medir se informa
 aparte, no como caída. Necesita el secreto del repositorio `UPTIME_URL` con la dirección pública (`https://...`),
-fuera del entorno `azure` para que no pida aprobación en cada ejecución. El propio workflow indica cómo descargar los resultados y calcular el porcentaje.
+fuera del entorno `azure` para que no pida aprobación en cada ejecución. Se lanza una vez a mano (**Run workflow**,
+rama `develop` o `main`) y cada ejecución lanza la siguiente hasta la fecha de fin: no elimine esa rama mientras
+mide. El propio workflow indica cómo descargar los resultados y calcular el porcentaje.
 
 Los respaldos quedan en el disco del servidor (`deploy/docker/backups`). Copie los importantes a otro equipo.
 
